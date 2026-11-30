@@ -3,7 +3,7 @@
   'use strict';
   const L = window.L, DB = window.DB;
   // Versión de esta página. Al publicar cambios: subir este número, el de version.json y el ?v= de index.html.
-  const VERSION = '2026.11.30.1';
+  const VERSION = '2026.11.30.2';
   const S = { perfil: null, personas: [], fecha: L.hoyChile(), suc: 'TODAS', planSuc: null, planDia: null, quincena: null, pagoSel: null, conc: null, concTab: 0 };
 
   // ================================================================== utilidades
@@ -1272,7 +1272,7 @@
       '<section class="tarjetas">' +
       tarjeta('Gasto de este mes', pesoV(sumAct), tAct.length + ' turnos · ' + (sumPrev ? pctFlecha((sumAct - sumPrev) / sumPrev * 100) + ' vs mes anterior' : 'sin base de comparación')) +
       tarjeta('Mismo período mes anterior', pesoV(sumPrev), 'del 1 al ' + dPrev + ' de ' + L.MESES[pAm - 1]) +
-      tarjeta('Mes anterior completo', pesoV(sumPrevFull), 'del 1 al ' + ultDia(pAy, pAm) + ' de ' + L.MESES[pAm - 1] + ' · ' + turnosFull.length + ' turnos') +
+      '<div class="tarjeta" style="background:#F1F5F9;border-color:#CBD5E1;box-shadow:none"><span>Mes anterior completo</span><span class="cifra">' + pesoV(sumPrevFull) + '</span><small>' + esc('del 1 al ' + ultDia(pAy, pAm) + ' de ' + L.MESES[pAm - 1] + ' · ' + turnosFull.length + ' turnos') + '</small></div>' +
       tarjeta('Part-time este mes', pesoV(parAct), varTxt(parAct, parPrev) + ' (' + pesoV(parPrev) + ')') +
       tarjeta('Panadería este mes', pesoV(panAct), varTxt(panAct, panPrev) + ' (' + pesoV(panPrev) + ')') +
       tarjeta('Planificado próxima quincena', pesoV(sumPlan), planes.length + ' turnos planificados', true) +
