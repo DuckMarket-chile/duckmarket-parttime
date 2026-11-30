@@ -92,6 +92,9 @@
       async comprobantesPartime() { return todo(() => sb.from('comprobantes_partime').select('*')); },
       async pagosLocal(quincena, sucursal) { return ok(await sb.rpc('pagos_de_mi_local', { p_quincena: quincena, p_sucursal: sucursal })); },
       async marcarComprobante(id, comp) { ok(await sb.from('abonos').update({ comprobante: comp }).eq('id', id)); },
+      bajasLiquidacion: () => todo(() => sb.from('bajas_liquidacion').select('*').order('id')),
+      async darBajaLiquidacion(mes, nombres) { return ok(await sb.rpc('dar_baja_liquidacion', { p_mes: mes, p_nombres: nombres })); },
+      async anularBajaLiquidacion(id) { ok(await sb.rpc('anular_baja_liquidacion', { p_id: id })); },
 
       dias: (f) => todo(() => { let q = sb.from('dias').select('*').order('fecha'); if (f && f.desde) q = q.gte('fecha', f.desde); if (f && f.hasta) q = q.lte('fecha', f.hasta); return q; }),
       async guardarDia(d) {
@@ -176,6 +179,16 @@
           pago: 25000, locomocion: (k + j) % 3 ? 0 : 4000, total: 0, obs: '', creado_el: f + 'T12:00:00', creado_por: s.toLowerCase().replace(' ', '') });
       }
     }
+    // panaderos de ejemplo: solo turnos de Panadería (se pagan por liquidación)
+    let bajasLiq = [], sigBaja = 1;
+    ['Pedro Panadero Soto', 'Rosa Amasandera Díaz'].forEach((n, i) => {
+      personas.push({ id: personas.length + 1, nombre: n, rut: '', telefono: '', direccion: '', correo: '', banco: '', tipo_cuenta: '', cuenta: '', activo: true, variantes: '', obs: '', actualizado: '', usuario: '' });
+      for (let k = 0; k < 26; k += 2) {
+        const f = L.sumarDias(qAnt.desde, k + i); if (f > hoy) break;
+        turnos.push({ id: sig.t++, fecha: f, sucursal: i ? 'SAN MARTIN' : 'ANDES', nombre: n, rut: '', entrada: '05:00', salida: '13:00', colacion: 0, horas: 8,
+          pago: 30000, locomocion: 0, total: 0, obs: '', funcion: 'PANADERIA', creado_el: f + 'T12:00:00', creado_por: 'admin' });
+      }
+    });
     turnos.forEach((t) => { t.total = t.pago + t.locomocion; });
     for (const n of nombres.slice(0, 4)) {
       const tot = turnos.filter((t) => t.nombre === n && t.fecha >= qAnt.desde && t.fecha <= qAnt.hasta).reduce((s, t) => s + t.total, 0);
@@ -251,7 +264,9 @@
       async registrarAbono(a) {
         exigir(permiso('RegistrarPago'), 'Sin permiso para registrar pagos.');
         const qq = L.quincenaDeClave(a.quincena), n = L.normNombre(a.nombre);
-        const tot = turnos.filter((t) => t.fecha >= qq.desde && t.fecha <= qq.hasta && L.normNombre(t.nombre) === n).reduce((s, t) => s + t.total, 0);
+        const deQ = turnos.filter((t) => t.fecha >= qq.desde && t.fecha <= qq.hasta && L.normNombre(t.nombre) === n);
+        const tot = deQ.filter((t) => !L.esPanaderia(t)).reduce((s, t) => s + t.total, 0);
+        exigir(tot > 0 || !deQ.some(L.esPanaderia), 'Los turnos de panadería de ' + a.nombre + ' se pagan por liquidación de sueldo, no en los pagos quincenales.');
         const pag = abonos.filter((x) => x.estado === 'VIGENTE' && x.quincena === a.quincena && L.normNombre(x.nombre) === n).reduce((s, x) => s + x.monto, 0);
         const nuevo = { id: sig.a++, quincena: a.quincena, desde: qq.desde, hasta: qq.hasta, nombre: a.nombre, rut: a.rut || '', monto: Number(a.monto), fecha_pago: a.fecha_pago,
           obs: a.obs || '', estado: 'VIGENTE', total_quincena: tot, pagado_antes: pag, saldo_despues: tot - pag - a.monto, registrado_el: new Date().toISOString(),
@@ -266,9 +281,12 @@
           x.turnos++; x.monto_local += Number(t.total); grupos.set(k, x);
         });
         return [...grupos.entries()].map(([k, x]) => {
-          const total = turnos.filter((t) => qDe(t.fecha) === quincena && L.normNombre(t.nombre) === k).reduce((a, t) => a + Number(t.total), 0);
+          const deQ = turnos.filter((t) => qDe(t.fecha) === quincena && L.normNombre(t.nombre) === k);
+          const total = deQ.filter((t) => !L.esPanaderia(t)).reduce((a, t) => a + Number(t.total), 0);
           const pagado = abonos.filter((a) => a.estado === 'VIGENTE' && a.quincena === quincena && L.normNombre(a.nombre) === k).reduce((a, r) => a + r.monto, 0);
-          return { nombre: x.nombre, turnos: x.turnos, monto_local: x.monto_local, estado: pagado >= total - 0.5 ? 'PAGADO' : 'PENDIENTE' };
+          const liqd = bajasLiq.some((b) => b.estado === 'VIGENTE' && b.mes === quincena.slice(0, 7) && L.normNombre(b.nombre) === k);
+          const estado = total === 0 && deQ.some(L.esPanaderia) ? (liqd ? 'PAGADO (LIQUIDACIÓN)' : 'POR LIQUIDACIÓN') : pagado >= total - 0.5 ? 'PAGADO' : 'PENDIENTE';
+          return { nombre: x.nombre, turnos: x.turnos, monto_local: x.monto_local, estado };
         }).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
       },
       async emitirComprobantePartime(id) { const ex = compsPT.find((c) => c.abono_id === id); if (ex) return espera(ex.numero); const n = compsPT.length + 1; compsPT.push({ numero: n, abono_id: id }); return espera(n); },
@@ -278,6 +296,24 @@
         const antes = copia(a); Object.assign(a, { estado: 'ANULADO', anulado_el: new Date().toISOString(), anulado_por: perfil.usuario }); anotar('PAGO ANULADO', 'abonos', a, antes);
       },
       async marcarComprobante(id, comp) { exigir(permiso('Conciliar')); const a = abonos.find((x) => x.id === id); a.comprobante = comp; anotar('PAGO CONCILIADO', 'abonos', a); },
+      bajasLiquidacion: () => { exigir(permiso('Pagos')); return espera(bajasLiq); },
+      async darBajaLiquidacion(mes, nombresBaja) {
+        exigir(permiso('Pagos') && permiso('RegistrarPago'), 'Sin permiso para dar de baja pagos por liquidación.');
+        let hechas = 0;
+        for (const nb of nombresBaja) {
+          const k = L.normNombre(nb), ts = turnos.filter((t) => L.esPanaderia(t) && t.fecha.slice(0, 7) === mes && L.normNombre(t.nombre) === k);
+          exigir(ts.length, nb + ' no tiene turnos de panadería en ' + mes + '.');
+          if (bajasLiq.some((b) => b.mes === mes && b.estado === 'VIGENTE' && L.normNombre(b.nombre) === k)) continue;
+          const b = { id: sigBaja++, mes, nombre: nb, turnos: ts.length, monto: ts.reduce((s, t) => s + t.total, 0), estado: 'VIGENTE', dado_por: perfil.usuario, dado_el: new Date().toISOString(), anulado_por: '', anulado_el: null };
+          bajasLiq.push(b); anotar('BAJA POR LIQUIDACIÓN', 'bajas_liquidacion', b); hechas++;
+        }
+        return espera(hechas);
+      },
+      async anularBajaLiquidacion(id) {
+        exigir(permiso('Pagos') && permiso('AnularPago'), 'Sin permiso para anular una baja.');
+        const b = bajasLiq.find((x) => x.id === id && x.estado === 'VIGENTE'); exigir(b, 'La baja no existe o ya está anulada.');
+        Object.assign(b, { estado: 'ANULADA', anulado_por: perfil.usuario, anulado_el: new Date().toISOString() }); anotar('BAJA ANULADA', 'bajas_liquidacion', b);
+      },
       dias: (f) => espera(dias.filter((x) => (!f || !f.desde || x.fecha >= f.desde) && (!f || !f.hasta || x.fecha <= f.hasta)).sort((a, b) => a.fecha.localeCompare(b.fecha))),
       async guardarDia(x) {
         exigir(permiso('DiasPlan')); const v = dias.find((y) => y.fecha === x.fecha);

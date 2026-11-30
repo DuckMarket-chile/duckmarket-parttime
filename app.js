@@ -3,7 +3,7 @@
   'use strict';
   const L = window.L, DB = window.DB;
   // Versión de esta página. Al publicar cambios: subir este número, el de version.json y el ?v= de index.html.
-  const VERSION = '2026.11.27.1';
+  const VERSION = '2026.11.30.1';
   const S = { perfil: null, personas: [], fecha: L.hoyChile(), suc: 'TODAS', planSuc: null, planDia: null, quincena: null, pagoSel: null, conc: null, concTab: 0 };
 
   // ================================================================== utilidades
@@ -668,19 +668,35 @@
 
     let sel = filas.find((f) => f.nombre === S.pagoSel) || vis[0];
     const per = sel ? L.buscarPersona(personas, sel.nombre, sel.rut) : null;
-    // panaderos: sus pagos se muestran aparte (si alguno de sus turnos de la quincena es de Panadería)
-    const esPan = (f) => f.turnos.some((t) => t.funcion === 'PANADERIA');
-    const visResto = vis.filter((f) => !esPan(f)), visPan = vis.filter(esPan);
+    // panaderos: se pagan por liquidación de sueldo. Aquí solo se informan (todo el mes) y a fin de mes se dan de baja.
+    const mes = q.desde.slice(0, 7), finMes = L.iso(new Date(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0));
+    let bajas = [], sinTablaBajas = false;
+    try { bajas = await DB.bajasLiquidacion(); } catch (e) { sinTablaBajas = true; }
+    const turnosMes = (q.desde === mes + '-01' && q.hasta === finMes) ? turnos : await DB.turnos({ desde: mes + '-01', hasta: finMes });
+    const liq = L.resumenLiquidacion(turnosMes, bajas, mes).filter((f) => (!S.pagoSuc || S.pagoSuc === 'TODAS' || String(f.sucursales).includes(S.pagoSuc)) && (!filtro.texto || L.normNombre(f.nombre).includes(L.normNombre(filtro.texto))));
+    const mesTxt = L.MESES[Number(mes.slice(5, 7)) - 1] + ' ' + mes.slice(0, 4);
+    const puedeBaja = !sinTablaBajas && tiene('RegistrarPago'), pendLiq = liq.filter((f) => !f.baja);
+    const liqHtml = liq.length ? '<div class="caja" style="margin-top:14px;grid-column:1/-1;min-width:0" id="liquidacion"><div class="caja-tit"><h2>Panadería · por liquidación de sueldo (' + esc(mesTxt) + ')</h2></div>' +
+      '<p class="nota" style="margin:0 0 6px">Solo informativo: los panaderos se pagan en su liquidación, no aquí. No suman al saldo de la quincena ni se pueden pagar ni conciliar. ' +
+      'A fin de mes, cuando ya se pagaron, márcalos y dalos de baja.</p>' +
+      (sinTablaBajas ? '<div class="error">Falta ejecutar en Supabase el archivo sql/36_panaderos_liquidacion.sql para poder dar de baja.</div>' : '') +
+      '<div class="tabla-caja"><table class="tarjetas-movil"><thead><tr>' + (puedeBaja ? '<th><span class="sr">Marcar</span></th>' : '') + '<th>Persona</th><th>Sucursales</th><th class="num">Días</th><th class="num">Total del mes</th><th>Estado</th><th></th></tr></thead><tbody>' +
+      liq.map((f) => '<tr>' + (puedeBaja ? '<td data-t="">' + (f.baja ? '' : '<input type="checkbox" data-liq="' + esc(f.nombre) + '" aria-label="Marcar ' + esc(f.nombre) + '" style="width:20px;height:20px">') + '</td>' : '') +
+        '<td class="fuerte" data-t="Persona">' + esc(f.nombre) + '</td><td class="gris" data-t="Sucursales">' + esc(f.sucursales) + '</td><td class="num" data-t="Días">' + f.dias + '</td><td class="num fuerte" data-t="Total del mes">' + L.peso(f.total) + '</td>' +
+        '<td data-t="Estado">' + (f.baja ? est('Dado de baja ' + L.fechaTxt(String(f.baja.dado_el).slice(0, 10)).slice(0, 5) + ' · ' + f.baja.dado_por, 'ok') : est('Por liquidación', 'aviso')) + '</td>' +
+        '<td data-t="">' + (f.baja && tiene('AnularPago') ? '<button class="btn chico peligro" data-acc="anular-baja" data-id="' + f.baja.id + '">Anular baja</button>' : '') + '</td></tr>').join('') +
+      '</tbody><tfoot><tr>' + (puedeBaja ? '<td></td>' : '') + '<td colspan="3">' + liq.length + ' panadero' + (liq.length === 1 ? '' : 's') + '</td><td class="num">' + L.peso(liq.reduce((s, f) => s + f.total, 0)) + '</td><td colspan="2"></td></tr></tfoot></table></div>' +
+      (puedeBaja && pendLiq.length ? '<div class="botones" style="margin-top:10px"><button type="button" class="btn" data-acc="liq-todos">Marcar todos</button><button type="button" class="btn ama" data-acc="baja-liq">Dar de baja (pagado por liquidación)</button></div>' : '') + '</div>' : '';
     const tablaPagos = (lista) => '<div class="tabla-caja"><table class="tarjetas-movil"><thead><tr><th>Persona</th><th>Sucursales</th><th class="num">Días</th><th class="num">Total</th><th class="num">Pagado</th><th class="num">Saldo</th><th>Estado</th></tr></thead><tbody>' + lista.map((f) => '<tr class="clic' + (sel && f.nombre === sel.nombre ? ' sel' : '') + '" data-acc="ver" data-n="' + esc(f.nombre) + '"><td class="fuerte" data-t="Persona"><button class="enlace" data-acc="ver" data-n="' + esc(f.nombre) + '">' + esc(f.nombre) + '</button></td><td class="gris" data-t="Sucursales">' + esc(f.sucursales) + '</td><td class="num" data-t="Días">' + f.dias + '</td>' +
           '<td class="num" data-t="Total">' + L.peso(f.total) + '</td><td class="num gris" data-t="Pagado">' + L.peso(f.pagado) + '</td><td class="num fuerte" data-t="Saldo">' + L.peso(f.saldo) + '</td><td data-t="Estado">' + est(f.estado === 'PARCIAL' ? 'Abono' : f.estado.charAt(0) + f.estado.slice(1).toLowerCase(), ESTADO_PAGO[f.estado]) + '</td></tr>').join('') + '</tbody></table></div>';
 
     v.innerHTML = cabecera('Pagos quincenales', 'Cada persona suma lo trabajado en todas las sucursales. Un pago bloquea los cambios de esos turnos para los encargados.',
       '<label class="campo">Quincena<select id="g-q">' + opciones(qs.map((x) => [x.clave, L.quincenaTxt(x)]), S.quincena) + '</select></label><button class="btn" data-acc="revisar">Revisar antes de pagar</button>' + (tiene('Exportar') ? '<button class="btn" data-acc="exportar">Descargar (Excel)</button>' : '')) +
-      alertaHtml + '<section class="tarjetas">' + tarjeta(suc ? 'Total ' + suc : 'Total quincena', L.peso(tot), (suc ? porSuc.length : filas.length) + ' personas · ' + (suc ? turnos.filter((t) => t.sucursal === suc).length : turnos.length) + ' turnos' + (suc ? ' en ' + suc : '')) + tarjeta('Pagado', '<span style="color:#1F7A4A">' + L.peso(pag) + '</span>', base.filter((f) => suc ? f.pagada : f.estado === 'PAGADO').length + ' pagadas · ' + filas.filter((f) => f.estado === 'PARCIAL').length + ' con abono') +
+      alertaHtml + '<section class="tarjetas">' + tarjeta(suc ? 'Total ' + suc : 'Total quincena', L.peso(tot), (suc ? porSuc.length : filas.length) + ' personas · ' + (suc ? turnos.filter((t) => t.sucursal === suc && !L.esPanaderia(t)).length : turnos.filter((t) => !L.esPanaderia(t)).length) + ' turnos' + (suc ? ' en ' + suc : '')) + tarjeta('Pagado', '<span style="color:#1F7A4A">' + L.peso(pag) + '</span>', base.filter((f) => suc ? f.pagada : f.estado === 'PAGADO').length + ' pagadas · ' + filas.filter((f) => f.estado === 'PARCIAL').length + ' con abono') +
       tarjeta('Saldo por pagar', L.peso(tot - pag), conSaldo.length + ' personas con saldo', true) + '</section>' +
       '<section class="rejilla"><div class="caja ancho2"><div class="caja-tit"><h2>Personas de la quincena</h2><label class="campo"><span class="sr">Sucursal</span><select id="g-suc">' + opciones([['TODAS', 'Todas las sucursales'], ['ANDES', 'ANDES'], ['ENCINAS', 'ENCINAS'], ['SAN MARTIN', 'SAN MARTIN']], S.pagoSuc || 'TODAS') + '</select></label>' + '<label class="campo"><span class="sr">Estado</span><select id="g-est">' + opciones(['Todos', 'Con saldo', 'PENDIENTE', 'PARCIAL', 'PAGADO', 'PAGADO DE MÁS'], filtro.estado) + '</select></label>' +
       '<label class="campo"><span class="sr">Buscar persona</span><input type="search" id="g-txt" placeholder="Buscar persona" value="' + esc(filtro.texto) + '"></label></div>' +
-      (vis.length ? tablaPagos(visResto) + (visPan.length ? '<p class="nota" style="margin:12px 0 6px;font-weight:700">Panadería · pagos aparte</p>' + tablaPagos(visPan) : '') : '<div class="vacio">No hay personas con ese filtro en esta quincena.</div>') + '</div>' + pagoVariosHtml +
+      (vis.length ? tablaPagos(vis) : '<div class="vacio">No hay personas con ese filtro en esta quincena.</div>') + '</div>' + pagoVariosHtml + liqHtml +
       (sel ? '<div class="caja" id="detalle"><div><h2>' + esc(sel.nombre) + '</h2><p class="nota">' + esc(L.quincenaTxt(q)) + (per && per.banco ? ' · ' + esc(per.banco) + ' ' + esc(per.tipo_cuenta) + ' ' + esc(per.cuenta) + (per.rut ? ' · RUT ' + esc(per.rut) : '') : '') + '</p><button type="button" class="btn chico ' + (sel.saldo > 0.5 ? 'ama' : '') + '" data-acc="copiar"' + (sel.saldo > 0.5 ? '' : ' disabled title="Sin saldo por pagar"') + '>Copiar datos para transferir</button></div>' +
         '<div>' + sel.turnos.map((t) => '<div style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--linea)"><span class="gris" style="width:48px">' + L.fechaTxt(t.fecha).slice(0, 5) + '</span><span style="flex:1;font-weight:600">' + esc(t.sucursal) + '</span><span>' + L.peso(t.total) + '</span></div>').join('') + '</div>' +
         (sel.abonos.length ? '<div><b class="nota">Pagos</b>' + sel.abonos.map((a) => '<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--linea)' + (a.estado === 'ANULADO' ? ';text-decoration:line-through;color:var(--gris)' : '') + '"><span style="flex:1">N°' + a.id + (numPT.has(a.id) ? ' · ' + ptNum(numPT.get(a.id)) + (a.estado === 'ANULADO' ? ' (ANULADO)' : '') : '') + ' · ' + L.fechaTxt(a.fecha_pago) + (a.comprobante ? ' · MP ' + esc(a.comprobante) : '') + '<div class="nota">' + esc(a.obs) + '</div></span><b>' + L.peso(a.monto) + '</b>' +
@@ -760,6 +776,22 @@
           vistaPagos(v, filtro);
         } catch (e) { falla(e); }
         return;
+      }
+      if (b.dataset.acc === 'liq-todos') { v.querySelectorAll('input[data-liq]').forEach((i) => { i.checked = true; }); return; }
+      if (b.dataset.acc === 'baja-liq') {
+        const marcados = [...v.querySelectorAll('input[data-liq]:checked')].map((i) => i.dataset.liq);
+        if (!marcados.length) return mensaje('Marca a los panaderos que ya se pagaron por liquidación.', true);
+        const elegidos = liq.filter((f) => marcados.includes(f.nombre)), total = elegidos.reduce((s, f) => s + f.total, 0);
+        if (!(await confirmar('Dar de baja por liquidación', 'Se dará de baja ' + mesTxt + ' de ' + elegidos.length + ' panadero(s) por ' + L.peso(total) + ', como pagado en su liquidación de sueldo:\n' +
+          elegidos.map((f) => '· ' + f.nombre + ' ' + L.peso(f.total)).join('\n') + '\n\nNo registra ningún pago ni mueve dinero; queda anotado en el historial.', 'Dar de baja'))) return;
+        try { const n = await DB.darBajaLiquidacion(mes, elegidos.map((f) => f.nombre)); mensaje(n + ' panadero(s) dados de baja en ' + mesTxt + '.'); } catch (e) { falla(e); }
+        return vistaPagos(v, filtro);
+      }
+      if (b.dataset.acc === 'anular-baja') {
+        const f = liq.find((x) => x.baja && String(x.baja.id) === b.dataset.id);
+        if (!f || !(await confirmar('Anular baja', '¿Anular la baja de ' + f.nombre + ' (' + mesTxt + ')? Vuelve a quedar "Por liquidación".', 'Anular', true))) return;
+        try { await DB.anularBajaLiquidacion(f.baja.id); mensaje('Baja anulada.'); } catch (e) { falla(e); }
+        return vistaPagos(v, filtro);
       }
       if (b.dataset.acc === 'copiar') { await copiarTransferencia(sel, per, q); return; }
       if (b.dataset.acc === 'comp') { const a = sel.abonos.find((x) => String(x.id) === b.dataset.id); if (a) abrirComprobante(a, sel, per, q); return; }
@@ -1477,7 +1509,7 @@
       '<section class="zona"><div class="caja"><div class="botones">' + selQ + selS + '</div>' +
       '<div class="tarjetas">' + tarjeta('Part-time', String(filas.length), suc || '') + tarjeta('Monto del local', pesoV(totalL), 'turnos de esta quincena') + tarjeta('Pendientes', String(pend), pend ? 'sin pago completo' : 'todos pagados') + '</div>' +
       '<div class="tabla-caja"><table class="tarjetas-movil"><thead><tr><th>Persona</th><th class="num">Turnos</th><th class="num">Monto del local</th><th>Estado</th></tr></thead><tbody>' +
-      filas.map((x) => '<tr><td class="fuerte" data-t="Persona">' + esc(x.nombre) + '</td><td class="num" data-t="Turnos">' + x.turnos + '</td><td class="num" data-t="Monto del local">' + pesoV(x.monto_local) + '</td><td data-t="Estado">' + (x.estado === 'PAGADO' ? est('Pagado', 'ok') : est('Pendiente', 'aviso')) + '</td></tr>').join('') +
+      filas.map((x) => '<tr><td class="fuerte" data-t="Persona">' + esc(x.nombre) + '</td><td class="num" data-t="Turnos">' + x.turnos + '</td><td class="num" data-t="Monto del local">' + pesoV(x.monto_local) + '</td><td data-t="Estado">' + (x.estado === 'PAGADO' ? est('Pagado', 'ok') : x.estado === 'PAGADO (LIQUIDACIÓN)' ? est('Pagado por liquidación', 'ok') : x.estado === 'POR LIQUIDACIÓN' ? est('Por liquidación', 'info') : est('Pendiente', 'aviso')) + '</td></tr>').join('') +
       '</tbody></table>' + (filas.length ? '' : '<div class="vacio">No hay turnos de esta sucursal en la quincena.</div>') + '</div></div></section>';
     $('#pl-q', v).onchange = (e) => { S.pagoLocalQ = e.target.value; vistaPagosLocal(v); };
     if ($('#pl-s', v)) $('#pl-s', v).onchange = (e) => { S.pagoLocalSuc = e.target.value; vistaPagosLocal(v); };

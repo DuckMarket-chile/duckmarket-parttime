@@ -136,12 +136,17 @@
   }
 
   // ---------------------------------------------------------------- pagos por quincena (todas las sucursales)
+  // Los turnos de Panadería NO entran: los panaderos se pagan por liquidación de sueldo (ver resumenLiquidacion).
+  const esPanaderia = (t) => t.funcion === 'PANADERIA';
   function resumenQuincena(turnos, abonos, q) {
-    const grupos = new Map();
+    const grupos = new Map(), soloPan = new Set();
     for (const t of turnos) if (t.fecha >= q.desde && t.fecha <= q.hasta) {
-      const k = normNombre(t.nombre); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(t);
+      const k = normNombre(t.nombre);
+      if (esPanaderia(t)) { soloPan.add(k); continue; }
+      if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(t);
     }
-    const abQ = abonos.filter((a) => a.quincena === q.clave);
+    for (const k of grupos.keys()) soloPan.delete(k);     // quien también tiene otros turnos sí aparece
+    const abQ = abonos.filter((a) => a.quincena === q.clave && !soloPan.has(normNombre(a.nombre)));
     const claves = new Set([...grupos.keys(), ...abQ.filter((a) => a.estado === 'VIGENTE').map((a) => normNombre(a.nombre))]);
     const filas = [];
     for (const k of claves) {
@@ -157,6 +162,22 @@
         sucursales: [...new Set(g.map((t) => t.sucursal))].sort().join(', '), dias: new Set(g.map((t) => t.fecha)).size,
         horas: g.reduce((s, t) => s + Number(t.horas), 0), pagos, locomocion: loc, total, pagado, saldo, estado,
         ultimoPago: vig.map((a) => a.fecha_pago).filter(Boolean).sort().pop() || null, abonos: mis, turnos: g });
+    }
+    return filas.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  }
+  // Panaderos del mes ('AAAA-MM'): turnos de Panadería por persona y si ya se dieron de baja (pagados por liquidación).
+  function resumenLiquidacion(turnos, bajas, mes) {
+    const grupos = new Map();
+    for (const t of turnos) if (esPanaderia(t) && String(t.fecha).slice(0, 7) === mes) {
+      const k = normNombre(t.nombre); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(t);
+    }
+    const filas = [];
+    for (const [k, g] of grupos) {
+      g.sort((a, b) => (a.fecha + a.entrada).localeCompare(b.fecha + b.entrada));
+      const baja = (bajas || []).find((b) => b.mes === mes && b.estado === 'VIGENTE' && normNombre(b.nombre) === k) || null;
+      filas.push({ mes, nombre: g[g.length - 1].nombre, sucursales: [...new Set(g.map((t) => t.sucursal))].sort().join(', '),
+        dias: new Set(g.map((t) => t.fecha)).size, horas: g.reduce((s, t) => s + Number(t.horas), 0),
+        total: g.reduce((s, t) => s + Number(t.pago) + Number(t.locomocion), 0), turnos: g, baja });
     }
     return filas.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   }
@@ -309,7 +330,7 @@
   const L = { SUCURSALES, GRUPOS_PERMISOS, PERMISOS, DEPENDE_DE, conDependencias, revisarQuincena, DIAS, MESES, pad, iso, aFecha, hoyChile, sumarDias, fechaTxt, diaSemana, fechaLarga,
     quincenaDe, quincenaDeClave, quincenaTxt, ultimasQuincenas, calcHoras, parseHora, num, peso, horasTxt,
     normNombre, normRut, formatearRut, nombrePropio, variantes, buscarPersona, sugerirPersonas,
-    resumenQuincena, quincenaConPagos, leerCartolaMP, personaDeDestinatario, saldosPorPersona, conciliar, cobertura };
+    resumenQuincena, resumenLiquidacion, esPanaderia, quincenaConPagos, leerCartolaMP, personaDeDestinatario, saldosPorPersona, conciliar, cobertura };
   // funciones que cumple cada persona en el turno (Part-Time)
   L.FUNCIONES = [['CAJA', 'Caja'], ['ROTICERIA', 'Rotisería'], ['REPONEDOR', 'Reponedor'], ['ENCARGADO', 'Encargado'], ['PANADERIA', 'Panadería']];
   L.nombreFuncion = (c) => { const f = L.FUNCIONES.find((x) => x[0] === c); return f ? f[1] : ''; };
