@@ -1200,6 +1200,12 @@
     const columnas = '<div class="columnas">' + meses6.map((m) => '<div class="col"><b>' + pesoV(m[2]) + '</b><i style="height:' + (m[2] / maxM * 70).toFixed(1) + '%' + (m[0] === mes ? ';opacity:.6' : '') + '"></i><span>' + m[1] + (m[0] === mes ? ' (hasta hoy)' : '') + '</span></div>').join('') + '</div>';
 
     const sumAct = gasto(tAct), sumPrev = gasto(tPrev), sumPlan = planes.filter((p) => p.estado !== 'CANCELADO').reduce((a, p) => a + Number(p.total), 0);
+    // separación part-time / panadería (mismo período) y mes anterior completo (todos los días)
+    const subTotal = (lista, pan) => lista.filter((t) => (t.funcion === 'PANADERIA') === pan).reduce((a, t) => a + Number(t.total), 0);
+    const parAct = subTotal(tAct, false), parPrev = subTotal(tPrev, false), panAct = subTotal(tAct, true), panPrev = subTotal(tPrev, true);
+    const varTxt = (a, b) => b ? pctFlecha((a - b) / b * 100) + ' vs mismo período' : 'sin base de comparación';
+    const turnosFull = seis.filter((t) => String(t.fecha).slice(0, 7) === pMes);
+    const sumPrevFull = turnosFull.reduce((a, t) => a + Number(t.total), 0);
     const filas = visibles().map((s) => { const a = gasto(tAct, s), b = gasto(tPrev, s); return { s, a, b, sem: semaforo(a, b) }; });
     const maxL = Math.max(1, ...filas.map((x) => Math.max(x.a, x.b)));
     const barrasLocal = '<div class="barras">' + filas.map((x) => '<div class="barra-fila"><span class="fuerte">' + esc(x.s) + '</span><div><div class="barra"><i style="width:' + (x.b / maxL * 100).toFixed(1) + '%;background:#9FB3CA"></i></div><div class="barra" style="margin-top:4px"><i style="width:' + (x.a / maxL * 100).toFixed(1) + '%"></i></div></div><span class="num">' + pesoV(x.a) + '</span></div>').join('') + '</div><p class="nota" style="margin-top:8px">Gris: mes anterior · Azul: este mes</p>';
@@ -1266,6 +1272,9 @@
       '<section class="tarjetas">' +
       tarjeta('Gasto de este mes', pesoV(sumAct), tAct.length + ' turnos · ' + (sumPrev ? pctFlecha((sumAct - sumPrev) / sumPrev * 100) + ' vs mes anterior' : 'sin base de comparación')) +
       tarjeta('Mismo período mes anterior', pesoV(sumPrev), 'del 1 al ' + dPrev + ' de ' + L.MESES[pAm - 1]) +
+      tarjeta('Mes anterior completo', pesoV(sumPrevFull), 'del 1 al ' + ultDia(pAy, pAm) + ' de ' + L.MESES[pAm - 1] + ' · ' + turnosFull.length + ' turnos') +
+      tarjeta('Part-time este mes', pesoV(parAct), varTxt(parAct, parPrev) + ' (' + pesoV(parPrev) + ')') +
+      tarjeta('Panadería este mes', pesoV(panAct), varTxt(panAct, panPrev) + ' (' + pesoV(panPrev) + ')') +
       tarjeta('Planificado próxima quincena', pesoV(sumPlan), planes.length + ' turnos planificados', true) +
       tarjeta('Locales en rojo', String(rojos), rojos ? 'más de 15% sobre el mes anterior' : 'ninguno', false) +
       '</section>' +
