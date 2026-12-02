@@ -810,7 +810,7 @@
     const visibles = dias.filter((x) => (!fRep || reemNombre(x) === fRep) && (!fSuc || sucursalDe(x) === fSuc));
     const barra = '<div class="vac-barra" style="margin-bottom:12px">' +
       '<label class="campo">Reemplazante<select id="asis-f-rep"><option value="">Todos (' + reps.length + ')</option>' + reps.map((n) => '<option' + (n === fRep ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label> ' +
-      '<label class="campo">Sucursal<select id="asis-f-suc"><option value="">Todas (' + sucs.length + ')</option>' + sucs.map((n) => '<option' + (n === fSuc ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label> ' +
+      (rol === 'administracion' ? '<label class="campo">Sucursal<select id="asis-f-suc"><option value="">Todas (' + sucs.length + ')</option>' + sucs.map((n) => '<option' + (n === fSuc ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label> ' : '') +
       '<span class="vac-res">' + visibles.length + ' de ' + dias.length + ' días</span></div>';
     const partime = (st.partime || []).filter((p) => p.activo !== false);
     const filas = visibles.map((x) => {
