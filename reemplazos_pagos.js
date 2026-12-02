@@ -59,30 +59,6 @@
       return;
     }
 
-    // días de reemplazo con su asistencia: vino / no vino / cambió por otra persona (lo registra la base)
-    const diasHtml = (datos, persona) => {
-      const lista = persona ? datos.dias.filter((d) => String(d.persona_id) === persona) : datos.dias;
-      if (!lista.length) return '';
-      const filas = lista.map((d) => {
-        const sol = datos.solicitud(d.solicitud_id);
-        const res = d.asistio === true ? 'Vino' : d.asistio === false ? 'No vino' : 'Sin marcar';
-        const colores = d.asistio === true ? ['var(--okf)', 'var(--ok)'] : d.asistio === false ? ['var(--malf)', 'var(--mal)'] : ['#eef0f3', 'var(--neu, #3D4A5A)'];
-        const badge = '<span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:500;background:' + colores[0] + ';color:' + colores[1] + '">' + res + '</span>';
-        const sel = (k) => ((d.asistio === true && k === 'vino') || (d.asistio === false && k === 'no_vino')) ? 'btn ama chico' : 'btn chico';
-        const dis = puedeAbonar ? '' : ' disabled';
-        const opts = '<option value="">Elegir…</option>' + datos.perList.map((x) => '<option value="' + x.id + '"' + (x.id === d.persona_id ? ' selected' : '') + '>' + esc(x.nombre) + '</option>').join('');
-        return '<tr><td data-t="Fecha">' + f(d.fecha) + '</td><td data-t="Reemplaza a">' + esc(sol.sale) + '</td><td data-t="Reemplazante">' + esc(datos.reemplazante(d.persona_id)) +
-          '</td><td class="num" data-t="Valor">' + peso(d.valor_dia || 0) + '</td><td data-t="Asistencia">' + badge + '</td><td>' +
-          '<button class="' + sel('vino') + '" type="button" data-asis="vino" data-id="' + d.id + '"' + dis + '>Vino</button> ' +
-          '<button class="' + sel('no_vino') + '" type="button" data-asis="no_vino" data-id="' + d.id + '"' + dis + '>No vino</button> ' +
-          '<select id="cam-' + d.id + '"' + dis + '>' + opts + '</select> ' +
-          '<button class="btn chico" type="button" data-asis="cambio" data-id="' + d.id + '"' + dis + '>Cambió por</button></td></tr>';
-      }).join('');
-      return '<h3 class="vac-sub">Asistencia de los reemplazos</h3>' +
-        '<p class="nota">Marca cada día. El botón en amarillo y la etiqueta de la columna Asistencia muestran lo que quedó guardado. "No vino" no se paga. "Cambió por" paga a la persona que vino.</p>' +
-        '<div class="tabla-wrap"><table><thead><tr><th>Fecha</th><th>Reemplaza a</th><th>Reemplazante</th><th class="num">Valor</th><th>Asistencia</th><th>Marcar</th></tr></thead><tbody>' + filas + '</tbody></table></div>';
-    };
-
     const pintar = () => {
       const gs = grupos(st.datos);
       const persona = st.persona || '';
@@ -111,7 +87,7 @@
         '<button class="btn" type="button" id="re-recargar">Recargar</button></div>' +
         (vis.length ? '<div class="tabla-wrap"><table><thead>' + cabeza + '</thead><tbody>' + filas + '</tbody></table></div>' : '<p class="nota">No hay reemplazos con pagos pendientes.</p>') +
         (puedeAbonar ? '' : '<p class="nota">Solo administración o gerencia de Vacaciones registran los abonos.</p>') +
-        diasHtml(st.datos, persona) + '</div></section>';
+        '</div></section>';
 
       $('#re-filtro').onchange = (e) => { st.filtro = e.target.value; pintar(); };
       $('#re-persona').onchange = (e) => { st.persona = e.target.value; pintar(); };
@@ -120,23 +96,6 @@
         const fila = v.querySelector('#ab-' + CSS.escape(b.dataset.abonar)); if (fila) { fila.hidden = false; fila.querySelector('input[name=fecha]').value = hoyIso(); fila.querySelector('input[name=fecha]').focus(); }
       }; });
       v.querySelectorAll('[data-cancelar]').forEach((b) => { b.onclick = () => { const fila = v.querySelector('#ab-' + CSS.escape(b.dataset.cancelar)); if (fila) fila.hidden = true; }; });
-      v.querySelectorAll('[data-asis]').forEach((b) => { b.onclick = async () => {
-        const id = Number(b.dataset.id), res = b.dataset.asis;
-        let nueva = null;
-        if (res === 'cambio') {
-          const sel = v.querySelector('#cam-' + id); nueva = sel && sel.value ? Number(sel.value) : null;
-          if (!nueva) { mensaje('Elige quién vino ese día.', true); return; }
-          const dia = st.datos.dias.find((x) => x.id === id);
-          if (dia && dia.persona_id === nueva) { mensaje('Elige una persona distinta a la que estaba asignada.', true); return; }
-        }
-        b.disabled = true;
-        try {
-          const r = await sb.rpc('vac_registrar_resultado', { p_reemplazo_id: id, p_resultado: res, p_nueva_persona_id: nueva });
-          if (r.error) throw new Error(r.error.message);
-          mensaje('Asistencia registrada.');
-          await recargar();
-        } catch (e) { falla(e); } finally { b.disabled = false; }
-      }; });
       v.querySelectorAll('form[data-form]').forEach((form) => { form.onsubmit = async (ev) => {
         ev.preventDefault();
         const g = gs.find((x) => x.k === form.dataset.form); if (!g) return;
