@@ -66,7 +66,7 @@
       const filas = lista.map((d) => {
         const sol = datos.solicitud(d.solicitud_id);
         const res = d.asistio === true ? 'Vino' : d.asistio === false ? 'No vino' : 'Sin marcar';
-        const colores = d.asistio === true ? ['var(--bg-success)', 'var(--text-success)'] : d.asistio === false ? ['var(--bg-danger)', 'var(--text-danger)'] : ['var(--bg-neutral)', 'var(--text-secondary)'];
+        const colores = d.asistio === true ? ['var(--okf)', 'var(--ok)'] : d.asistio === false ? ['var(--malf)', 'var(--mal)'] : ['#eef0f3', 'var(--neu, #3D4A5A)'];
         const badge = '<span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:500;background:' + colores[0] + ';color:' + colores[1] + '">' + res + '</span>';
         const sel = (k) => ((d.asistio === true && k === 'vino') || (d.asistio === false && k === 'no_vino')) ? 'btn ama chico' : 'btn chico';
         const dis = puedeAbonar ? '' : ' disabled';
@@ -156,7 +156,9 @@
       try { st.datos = await cargar(sb); pintar(); } catch (e) { falla(e); v.innerHTML = cabecera('Vacaciones (reemplazos)', '') + '<section class="zona"><div class="caja"><p class="nota">No se pudieron leer los pagos: ' + esc(e.message) + '</p></div></section>'; }
     };
 
-    if (st.datos) pintar(); else { v.innerHTML = cabecera('Vacaciones (reemplazos)', 'Cargando…'); recargar(); }
+    // siempre se leen los datos de nuevo al entrar, para ver los cambios hechos en Vacaciones
+    if (!st.datos) v.innerHTML = cabecera('Vacaciones (reemplazos)', 'Cargando…');
+    recargar();
   }
 
   const $ = (s) => document.querySelector(s);
