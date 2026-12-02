@@ -467,7 +467,7 @@
   const PESTANAS = [['resumen', 'Resumen'], ['local', 'Calendario por local'], ['general', 'Vista general'], ['solicitud', 'Nueva solicitud'], ['aprobacion', 'Aprobaciones'], ['reportes', 'Reportes'], ['comprobantes', 'Comprobantes']];
   function render() {
     const v = st.v; if (!v) return;
-    const contenido = st.tab === 'comprobantes' ? vistaComprobantes() : st.tab === 'resumen' ? vistaResumen() : st.tab === 'local' ? vistaLocal() : st.tab === 'general' ? vistaGeneral() : st.tab === 'solicitud' ? vistaSolicitud() : st.tab === 'reportes' ? vistaReportes() : st.tab === 'reemplazos' ? vistaReemplazos() : vistaAprobacion();
+    const contenido = st.tab === 'comprobantes' ? vistaComprobantes() : st.tab === 'resumen' ? vistaResumen() : st.tab === 'local' ? vistaLocal() : st.tab === 'general' ? vistaGeneral() : st.tab === 'solicitud' ? vistaSolicitud() : st.tab === 'reportes' ? vistaReportes() : st.tab === 'reemplazos' ? vistaReemplazos() : st.tab === 'asistencia' ? vistaAsistencia() : vistaAprobacion();
     // las secciones se eligen desde el menú lateral: aquí solo se muestra la sección y sus avisos
     v.innerHTML = (st.aviso ? '<p class="vac-ok">' + esc(st.aviso) + '</p>' : '') + (st.error ? '<p class="vac-error">' + esc(st.error) + '</p>' : '') +
       '<section class="zona">' + contenido + '</section>';
@@ -500,6 +500,24 @@
       if (acc === 'rep-excel') { exportarReporte(); return; }
       if (acc === 'comp-ver') { st.comp = Number(b.dataset.id); render(); return; }
       if (acc === 'comp-volver') { st.comp = null; render(); return; }
+      if (acc === 'asis-vino' || acc === 'asis-no' || acc === 'asis-cambio') {
+        const id = Number(b.dataset.id);
+        let upd;
+        if (acc === 'asis-vino') upd = { asistio: true };
+        else if (acc === 'asis-no') upd = { asistio: false };
+        else {
+          const sel = $('#asis-cam-' + id, st.v);
+          const nueva = sel && sel.value ? Number(sel.value) : null;
+          if (!nueva) throw new Error('Elige quién vino ese día.');
+          const x = (st.reemplazos || []).find((q) => q.id === id);
+          if (x && x.tipo === 'PARTTIME' && x.persona_id === nueva) throw new Error('Elige una persona distinta a la asignada.');
+          upd = { tipo: 'PARTTIME', persona_id: nueva, personal_id: null, nombre: null, rut: null, contrato_desde: null, contrato_hasta: null, asistio: true };
+        }
+        const r = await st.sb.from('vac_reemplazos').update(upd).eq('id', id);
+        if (r.error) throw new Error(r.error.message);
+        st.aviso = 'Asistencia guardada.';
+        await cargar(); render(); return;
+      }
       if (acc === 'reem-abrir') {
         const id = Number(b.dataset.id);
         if (st.reemAbierta === id) { st.reemAbierta = null; render(); return; }
@@ -768,11 +786,38 @@
         campo('Entrada' + nota, '', '<input type="time" data-campo="entrada" value="' + esc(ent) + '">') +
         campo('Salida' + nota, '', '<input type="time" data-campo="salida" value="' + esc(sal) + '">') +
         campo('Valor del día ($)' + (tipo === 'PARTTIME' ? '' : ' (opcional)'), '', '<input type="number" min="0" step="1" data-campo="valor" value="' + esc(ex && ex.valor_dia != null ? String(ex.valor_dia) : '') + '">') +
-        campo('Asistencia', '', '<select data-campo="asistencia">' + [['', 'Sin marcar'], ['vino', 'Vino'], ['no_vino', 'No vino']].map(([k, t]) => '<option value="' + k + '"' + ((ex && ex.asistio === true ? 'vino' : ex && ex.asistio === false ? 'no_vino' : '') === k ? ' selected' : '') + '>' + t + '</option>').join('') + '</select>') +
         '</div>';
     }).join('');
     return '<div id="reem-form" style="margin-top:12px"><p class="vac-nota">Hay que asignar reemplazo a <b>todas</b> las jornadas (' + dias.length + ' días). ' + (rotativo ? 'El horario por defecto sale del bloque de mañana o tarde que elijas arriba; cámbialo si corresponde.' : 'El horario por defecto es el último turno de ' + esc(nombrePersona(s.personal_id)) + ' para ese día de la semana; cámbialo si corresponde.') + '</p>' + selBloque +
       filas + '<div style="margin-top:12px"><button type="button" class="btn ama" data-acc="reem-guardar">Guardar reemplazos</button></div></div>';
+  }
+  // asistencia de los reemplazos: apartado propio (no se mezcla con la asignación). Lo pagado lo calcula Part-Time.
+  function vistaAsistencia() {
+    if (!st.partime && !st.cargandoPartime) {
+      st.cargandoPartime = true;
+      leerPersonas().then((x) => { st.partime = Array.isArray(x) ? x : []; render(); }).catch(() => { st.partime = []; render(); });
+    }
+    const rol = st.acceso && st.acceso.rol;
+    if (rol !== 'administracion' && rol !== 'encargado') return '<p class="vac-nota">Solo administración y el encargado de cada local registran la asistencia.</p>';
+    const sols = st.sol.filter((x) => x.estado === 'aprobada' && (rol === 'administracion' || x.local === st.acceso.local));
+    const ids = new Set(sols.map((x) => x.id));
+    const dias = (st.reemplazos || []).filter((x) => ids.has(x.solicitud_id)).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+    if (!dias.length) return '<p class="vac-nota">Aún no hay reemplazos asignados.</p>';
+    const partime = (st.partime || []).filter((p) => p.activo !== false);
+    const filas = dias.map((x) => {
+      const sol = sols.find((q) => q.id === x.solicitud_id) || {};
+      const res = x.asistio === true ? ['Vino', 'var(--okf)', 'var(--ok)'] : x.asistio === false ? ['No vino', 'var(--malf)', 'var(--mal)'] : ['Sin marcar', '#eef0f3', 'var(--neu)'];
+      const etiqueta = '<span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:500;background:' + res[1] + ';color:' + res[2] + '">' + res[0] + '</span>';
+      const opts = '<option value="">Elegir…</option>' + partime.map((p) => '<option value="' + p.id + '"' + (x.tipo === 'PARTTIME' && p.id === x.persona_id ? ' selected' : '') + '>' + esc(p.nombre) + '</option>').join('');
+      return '<tr><td>' + dDe(x.fecha).toLocaleDateString('es-CL') + '</td><td>' + esc(nombrePersona(sol.personal_id)) + '</td><td>' + esc(reemNombre(x)) + '</td>' +
+        '<td>' + (x.valor_dia != null ? '$ ' + Number(x.valor_dia).toLocaleString('es-CL') : '—') + '</td><td>' + etiqueta + '</td><td>' +
+        '<button type="button" class="btn chico" data-acc="asis-vino" data-id="' + x.id + '">Vino</button> ' +
+        '<button type="button" class="btn chico" data-acc="asis-no" data-id="' + x.id + '">No vino</button> ' +
+        '<select id="asis-cam-' + x.id + '">' + opts + '</select> ' +
+        '<button type="button" class="btn chico" data-acc="asis-cambio" data-id="' + x.id + '">Cambió por</button></td></tr>';
+    }).join('');
+    return '<p class="vac-nota">Marca si vino cada reemplazo. "No vino" no se paga. "Cambió por" pasa el reemplazo a quien vino; el pago de Part-Time sigue a esa persona.</p>' +
+      '<div class="vac-cal"><table class="vac-tabla"><thead><tr><th>Fecha</th><th>Persona que sale</th><th>Reemplazante</th><th>Valor</th><th>Asistencia</th><th>Marcar</th></tr></thead><tbody>' + filas + '</tbody></table></div>';
   }
   // listado de solo lectura para encargados y gerencia: cada día con quién reemplaza y el horario
   function vistaReemplazosLectura(aprob) {
@@ -818,8 +863,6 @@
       if (!tipo) { faltan.push(dDe(f).toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit' })); return; }
       const row = { solicitud_id: s.id, fecha: f, tipo: tipo, personal_id: null, persona_id: null, nombre: '', rut: '', contrato_desde: null, contrato_hasta: null, entrada: c('entrada'), salida: c('salida'), valor_dia: null };
       const valorTxt = c('valor');
-      const asisTxt = c('asistencia');
-      row.asistio = asisTxt === 'vino' ? true : asisTxt === 'no_vino' ? false : null;
       row.valor_dia = valorTxt === '' ? null : Math.round(Number(valorTxt));
       if (tipo === 'PARTTIME' && (!row.valor_dia || row.valor_dia <= 0)) throw new Error('Escribe el valor del día ' + f + ' (reemplazo de Part-time).');
       if (!/^\d{2}:\d{2}$/.test(row.entrada) || !/^\d{2}:\d{2}$/.test(row.salida)) throw new Error('El día ' + f + ' necesita entrada y salida.');
