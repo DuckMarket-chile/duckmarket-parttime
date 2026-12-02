@@ -3,7 +3,7 @@
   'use strict';
   const L = window.L, DB = window.DB;
   // Versión de esta página. Al publicar cambios: subir este número, el de version.json y el ?v= de index.html.
-  const VERSION = '2026.11.30.3';
+  const VERSION = '2026.12.02.1';
   const S = { perfil: null, personas: [], fecha: L.hoyChile(), suc: 'TODAS', planSuc: null, planDia: null, quincena: null, pagoSel: null, conc: null, concTab: 0 };
 
   // ================================================================== utilidades
@@ -53,6 +53,7 @@
     dias: '<rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 10h18M12 13v5M9.5 15.5h5"></path>',
     pagos: '<rect x="2" y="5" width="20" height="14" rx="2"></rect><path d="M2 10h20"></path>',
     pagoslocal: '<rect x="2" y="5" width="20" height="14" rx="2"></rect><path d="M2 10h20"></path>',
+    'reem-pagos': '<rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 10h18M8 2v4M16 2v4M9 15l2 2 4-4"></path>',
     conciliacion: '<path d="M7 7h11l-3-3M17 17H6l3 3"></path>',
     personas: '<circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20a6.5 6.5 0 0113 0"></path><path d="M16 4.5a3.5 3.5 0 010 7M18 14a6 6 0 013.5 6"></path>',
     reportes: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path>',
@@ -174,6 +175,7 @@
     { id: 'buscar', txt: 'Buscar persona', ve: () => true },
     { id: 'pagos', txt: 'Pagos quincenales', ve: () => tiene('Pagos') },
     { id: 'pagoslocal', txt: 'Pagos de mi local', ve: () => tiene('VerPagosLocal') && !tiene('Pagos') },
+    { id: 'reem-pagos', txt: 'Vacaciones (reemplazos)', ve: () => tiene('Pagos') || !!S.perfil.admin || VACDIR() },
     { id: 'conciliacion', txt: 'Conciliar Mercado Pago', ve: () => tiene('Conciliar') },
     { grupo: 'ADMINISTRACIÓN' },
     { id: 'dias', txt: 'Días a planificar', ve: () => tiene('DiasPlan') },
@@ -1524,7 +1526,7 @@
     if ($('#pl-s', v)) $('#pl-s', v).onchange = (e) => { S.pagoLocalSuc = e.target.value; vistaPagosLocal(v); };
   }
 
-  const VISTAS = { tablero: (v) => vistaTablero(v), registro: (v) => vistaRegistro(v), planificador: vistaPlanificador, dias: vistaDias, pagos: (v) => vistaPagos(v), pagoslocal: (v) => vistaPagosLocal(v), conciliacion: vistaConciliacion,
+  const VISTAS = { tablero: (v) => vistaTablero(v), registro: (v) => vistaRegistro(v), planificador: vistaPlanificador, dias: vistaDias, pagos: (v) => vistaPagos(v), 'reem-pagos': (v) => window.REEMP.vista(v, { sb: DB.cliente ? DB.cliente() : null, esc, cabecera, peso: L.peso, puedeAbonar: VACDIR(), falla, mensaje }), pagoslocal: (v) => vistaPagosLocal(v), conciliacion: vistaConciliacion,
     personas: (v) => vistaPersonas(v, '', null), reportes: (v) => vistaReportes(v), historial: (v) => vistaHistorial(v, ''), usuarios: (v) => vistaUsuarios(v), calidad: (v) => vistaCalidad(v),
     buscar: (v) => vistaBuscar(v),
     'vac-resumen': (v) => window.VAC.vista(v, 'resumen'), 'vac-calendario': (v) => window.VAC.vista(v, 'local'),

@@ -208,12 +208,10 @@
   function nombrePersona(id) { const p = st.personal.find((x) => x.id === id); return p ? p.nombre : '—'; }
   function listaSolicitudes(solo_mios) {
     let lista = st.sol.filter((s) => s.local === st.acceso.local || esDirectivo());
-    // administración ve y cambia las solicitudes del local elegido; el encargado solo las que creó
-    const admin = st.acceso.rol === 'administracion';
-    if (solo_mios) lista = admin ? lista.filter((s) => s.local === localSol()) : lista.filter((s) => s.creado_por === st.uid);
+    if (solo_mios) lista = lista.filter((s) => s.creado_por === st.uid);
     if (!lista.length) return '<p class="vac-nota">Sin solicitudes.</p>';
     return '<ul class="vac-lista">' + lista.sort((a, b) => a.inicio.localeCompare(b.inicio)).map((s) => {
-      const cambiar = solo_mios && (s.creado_por === st.uid || admin) && s.estado !== 'rechazada' ?
+      const cambiar = solo_mios && s.creado_por === st.uid && s.estado !== 'rechazada' ?
         ' <span class="vac-cambio"><input type="date" data-cambiar="' + s.id + '" min="2026-12-01" max="2027-03-31"><input type="number" min="1" max="30" value="' + s.dias + '" data-dias-cambiar="' + s.id + '" aria-label="Días"><button class="btn chico" data-acc="cambiar" data-id="' + s.id + '">Cambiar</button></span>' : '';
       const motivo = s.estado === 'rechazada' && s.motivo_rechazo ? '<div class="vac-nota">Motivo: ' + esc(s.motivo_rechazo) + '</div>' : '';
       return '<li><b>' + esc(nombrePersona(s.personal_id)) + '</b> · ' + esc(s.local) + '<br>' +
