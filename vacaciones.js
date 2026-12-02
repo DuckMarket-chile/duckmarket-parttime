@@ -92,7 +92,7 @@
     let vac = 0, pend = 0;
     locales.forEach((loc) => {
       if (locales.length > 1) h += '<tr><td class="vac-puesto vac-loc" colspan="' + (n + 1) + '">' + esc(loc) + '</td></tr>';
-      const personas = st.personal.filter((x) => x.local === loc && x.activo !== false)
+      const personas = st.personal.filter((x) => (loc === TODAS || x.local === loc) && x.activo !== false)
         .sort((u, v2) => (u.puesto || 'zzz').localeCompare(v2.puesto || 'zzz') || u.nombre.localeCompare(v2.nombre));
       personas.forEach((per) => {
         const sols = st.sol.filter((x) => x.personal_id === per.id && x.estado !== 'rechazada')
@@ -322,7 +322,8 @@
 
   // ================================================================== reportes
   const CORTO_DIA = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-  function localesRep() { return esDirectivo() ? LOCALES.slice() : [st.acceso.local]; }
+  function localesRep() { return esDirectivo() ? ['TODAS'].concat(LOCALES) : [st.acceso.local]; }
+  const TODAS = 'TODAS';
   // semanas (lunes a domingo) que tocan el mes elegido
   function semanasDelMes(y, m) {
     const primero = new Date(y, m, 1), ultimo = new Date(y, m + 1, 0), out = [];
@@ -332,7 +333,7 @@
   }
   // solicitudes del reporte (local y estado elegidos), con nombre de la persona
   function solsReporte(loc, estado) {
-    return st.sol.filter((s2) => s2.local === loc && (estado === 'todas' ? s2.estado !== 'rechazada' : s2.estado === 'aprobada'))
+    return st.sol.filter((s2) => (loc === TODAS || s2.local === loc) && (estado === 'todas' ? s2.estado !== 'rechazada' : s2.estado === 'aprobada'))
       .sort((u, v2) => u.inicio.localeCompare(v2.inicio));
   }
   function vistaReportes() {
@@ -349,7 +350,7 @@
     const selEst = '<select id="rep-estado">' + [['aprobada', 'Solo aprobadas'], ['todas', 'Todas (pendientes incluidas)']].map(([k, t]) => '<option value="' + k + '"' + (r.estado === k ? ' selected' : '') + '>' + t + '</option>').join('') + '</select>';
     const barra = '<div class="vac-barra vac-no-imprimir">' + selLoc + selMes + selVista + selEst +
       '<button type="button" class="btn" data-acc="rep-excel">Exportar a Excel</button><button type="button" class="btn" data-acc="rep-imprimir">Imprimir / PDF</button></div>';
-    const titulo = '<h3 class="vac-sub">Vacaciones · ' + esc(r.local) + ' · ' + (r.vista === 'saldos' ? 'saldos del personal al ' + hoyCorto() : r.vista === 'listado' ? 'listado completo' : MESES[r.mes][2]) + '</h3>';
+    const titulo = '<h3 class="vac-sub">Vacaciones · ' + esc(r.local === TODAS ? 'Todas las sucursales' : r.local) + ' · ' + (r.vista === 'saldos' ? 'saldos del personal al ' + hoyCorto() : r.vista === 'listado' ? 'listado completo' : MESES[r.mes][2]) + '</h3>';
     const { cabecera, filas } = datosReporte();
     let tabla = '';
     if (!filas.length) tabla = '<p class="vac-nota">No hay datos para este reporte.</p>';
@@ -364,7 +365,7 @@
     const nom = (s2) => (st.personal.find((p) => p.id === s2.personal_id) || {}).nombre || '';
     if (r.vista === 'saldos') {
       const f2 = (d) => d ? dDe(d).toLocaleDateString('es-CL') : '—';
-      const personas = st.personal.filter((x) => x.local === loc && x.activo !== false).sort((u, v2) => u.nombre.localeCompare(v2.nombre));
+      const personas = st.personal.filter((x) => (loc === TODAS || x.local === loc) && x.activo !== false).sort((u, v2) => u.nombre.localeCompare(v2.nombre));
       return { cabecera: ['Persona', 'Fecha de ingreso', 'Período que se descuenta', 'Días para programar', 'Saldo acumulado', 'Saldo al'],
         filas: personas.map((x) => [x.nombre, f2(x.fecha_ingreso),
           x.periodo_inicio ? f2(x.periodo_inicio) + ' al ' + f2(x.periodo_fin) : '—',
@@ -395,7 +396,7 @@
     if (r.vista === 'calreem') {
       const [yy, mm] = MESES[r.mes];
       const dias = new Date(yy, mm + 1, 0).getDate();
-      const todos = localesRep().reduce((acc, l) => acc.concat(solsReporte(l, r.estado)), []);
+      const todos = localesRep().filter((l) => l !== TODAS).reduce((acc, l) => acc.concat(solsReporte(l, r.estado)), []);
       const lst = reemsMes(todos);
       const nombres = [...new Set(lst.map(reemNombre))].sort((a, b) => a.localeCompare(b));
       const cab = ['Reemplazante'].concat(Array.from({ length: dias }, (_, i) => String(i + 1)));
@@ -424,14 +425,16 @@
     }
     const f = (d) => dDe(d).toLocaleDateString('es-CL');
     if (r.vista === 'listado') {
-      return { cabecera: ['Persona', 'Inicio', 'Fin', 'Días', 'Retorno', 'Estado'],
-        filas: sols.map((s2) => [nom(s2), f(s2.inicio), f(s2.fin), String(s2.dias), f(s2.retorno), s2.estado]) };
+      const cab = loc === TODAS ? ['Sucursal', 'Persona', 'Inicio', 'Fin', 'Días', 'Retorno', 'Estado'] : ['Persona', 'Inicio', 'Fin', 'Días', 'Retorno', 'Estado'];
+      return { cabecera: cab,
+        filas: sols.map((s2) => (loc === TODAS ? [s2.local] : []).concat([nom(s2), f(s2.inicio), f(s2.fin), String(s2.dias), f(s2.retorno), s2.estado])) };
     }
     const [y, m] = MESES[r.mes];
     if (r.vista === 'mensual') {
       const en = sols.filter((s2) => dDe(s2.fin) >= new Date(y, m, 1) && dDe(s2.inicio) <= new Date(y, m + 1, 0));
-      return { cabecera: ['Persona', 'Inicio', 'Fin', 'Días', 'Retorno', 'Estado'],
-        filas: en.map((s2) => [nom(s2), f(s2.inicio), f(s2.fin), String(s2.dias), f(s2.retorno), s2.estado]) };
+      const cab = loc === TODAS ? ['Sucursal', 'Persona', 'Inicio', 'Fin', 'Días', 'Retorno', 'Estado'] : ['Persona', 'Inicio', 'Fin', 'Días', 'Retorno', 'Estado'];
+      return { cabecera: cab,
+        filas: en.map((s2) => (loc === TODAS ? [s2.local] : []).concat([nom(s2), f(s2.inicio), f(s2.fin), String(s2.dias), f(s2.retorno), s2.estado])) };
     }
     // semanal: cada semana (lunes a domingo) con quién está de vacaciones
     return { cabecera: ['Semana', 'Personas de vacaciones', 'Cantidad'],
