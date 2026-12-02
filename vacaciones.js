@@ -767,6 +767,7 @@
         campo('Contrato hasta', 'CONTRATADO', '<input type="date" data-campo="hasta" min="' + esc(ex && ex.tipo === 'CONTRATADO' ? ex.contrato_desde : '') + '" value="' + esc(ex && ex.tipo === 'CONTRATADO' ? ex.contrato_hasta : '') + '">') +
         campo('Entrada' + nota, '', '<input type="time" data-campo="entrada" value="' + esc(ent) + '">') +
         campo('Salida' + nota, '', '<input type="time" data-campo="salida" value="' + esc(sal) + '">') +
+        campo('Valor del día ($)' + (tipo === 'PARTTIME' ? '' : ' (opcional)'), '', '<input type="number" min="0" step="1" data-campo="valor" value="' + esc(ex && ex.valor_dia != null ? String(ex.valor_dia) : '') + '">') +
         '</div>';
     }).join('');
     return '<div id="reem-form" style="margin-top:12px"><p class="vac-nota">Hay que asignar reemplazo a <b>todas</b> las jornadas (' + dias.length + ' días). ' + (rotativo ? 'El horario por defecto sale del bloque de mañana o tarde que elijas arriba; cámbialo si corresponde.' : 'El horario por defecto es el último turno de ' + esc(nombrePersona(s.personal_id)) + ' para ese día de la semana; cámbialo si corresponde.') + '</p>' + selBloque +
@@ -814,7 +815,10 @@
       const c = (k) => { const el = fila.querySelector('[data-campo="' + k + '"]'); return el ? el.value.trim() : ''; };
       const tipo = c('tipo');
       if (!tipo) { faltan.push(dDe(f).toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit' })); return; }
-      const row = { solicitud_id: s.id, fecha: f, tipo: tipo, personal_id: null, persona_id: null, nombre: '', rut: '', contrato_desde: null, contrato_hasta: null, entrada: c('entrada'), salida: c('salida') };
+      const row = { solicitud_id: s.id, fecha: f, tipo: tipo, personal_id: null, persona_id: null, nombre: '', rut: '', contrato_desde: null, contrato_hasta: null, entrada: c('entrada'), salida: c('salida'), valor_dia: null };
+      const valorTxt = c('valor');
+      row.valor_dia = valorTxt === '' ? null : Math.round(Number(valorTxt));
+      if (tipo === 'PARTTIME' && (!row.valor_dia || row.valor_dia <= 0)) throw new Error('Escribe el valor del día ' + f + ' (reemplazo de Part-time).');
       if (!/^\d{2}:\d{2}$/.test(row.entrada) || !/^\d{2}:\d{2}$/.test(row.salida)) throw new Error('El día ' + f + ' necesita entrada y salida.');
       if (tipo === 'INTERNO' || tipo === 'PARTTIME') {
         const v = c('persona');
