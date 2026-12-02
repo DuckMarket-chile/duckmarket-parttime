@@ -803,8 +803,17 @@
     const ids = new Set(sols.map((x) => x.id));
     const dias = (st.reemplazos || []).filter((x) => ids.has(x.solicitud_id)).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
     if (!dias.length) return '<p class="vac-nota">Aún no hay reemplazos asignados.</p>';
+    const sucursalDe = (x) => { const q = sols.find((z) => z.id === x.solicitud_id); return q ? q.local : '—'; };
+    const reps = [...new Set(dias.map((x) => reemNombre(x)))].sort((a, b) => a.localeCompare(b));
+    const sucs = [...new Set(dias.map((x) => sucursalDe(x)))].sort((a, b) => a.localeCompare(b));
+    const fRep = st.asisRep || '', fSuc = st.asisSuc || '';
+    const visibles = dias.filter((x) => (!fRep || reemNombre(x) === fRep) && (!fSuc || sucursalDe(x) === fSuc));
+    const barra = '<div class="vac-barra" style="margin-bottom:12px">' +
+      '<label class="campo">Reemplazante<select id="asis-f-rep"><option value="">Todos (' + reps.length + ')</option>' + reps.map((n) => '<option' + (n === fRep ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label> ' +
+      '<label class="campo">Sucursal<select id="asis-f-suc"><option value="">Todas (' + sucs.length + ')</option>' + sucs.map((n) => '<option' + (n === fSuc ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label> ' +
+      '<span class="vac-res">' + visibles.length + ' de ' + dias.length + ' días</span></div>';
     const partime = (st.partime || []).filter((p) => p.activo !== false);
-    const filas = dias.map((x) => {
+    const filas = visibles.map((x) => {
       const sol = sols.find((q) => q.id === x.solicitud_id) || {};
       const res = x.asistio === true ? ['Vino', 'var(--okf)', 'var(--ok)'] : x.asistio === false ? ['No vino', 'var(--malf)', 'var(--mal)'] : ['Sin marcar', '#eef0f3', 'var(--neu)'];
       const etiqueta = '<span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:500;background:' + res[1] + ';color:' + res[2] + '">' + res[0] + '</span>';
@@ -816,7 +825,7 @@
         '<select id="asis-cam-' + x.id + '">' + opts + '</select> ' +
         '<button type="button" class="btn chico" data-acc="asis-cambio" data-id="' + x.id + '">Cambió por</button></td></tr>';
     }).join('');
-    return '<p class="vac-nota">Marca si vino cada reemplazo. "No vino" no se paga. "Cambió por" pasa el reemplazo a quien vino; el pago de Part-Time sigue a esa persona.</p>' +
+    return '<p class="vac-nota">Marca si vino cada reemplazo. "No vino" no se paga. "Cambió por" pasa el reemplazo a quien vino; el pago de Part-Time sigue a esa persona.</p>' + barra +
       '<div class="vac-cal"><table class="vac-tabla"><thead><tr><th>Fecha</th><th>Persona que sale</th><th>Reemplazante</th><th>Valor</th><th>Asistencia</th><th>Marcar</th></tr></thead><tbody>' + filas + '</tbody></table></div>';
   }
   // listado de solo lectura para encargados y gerencia: cada día con quién reemplaza y el horario
@@ -957,6 +966,8 @@
         });
         v.addEventListener('change', (ev) => {
           if (ev.target.id === 'f-loc') { st.locSol = ev.target.value; render(); return; }
+          if (ev.target.id === 'asis-f-rep') { st.asisRep = ev.target.value; render(); return; }
+          if (ev.target.id === 'asis-f-suc') { st.asisSuc = ev.target.value; render(); return; }
           if (ev.target.id === 'reem-bloque') {
             const s = st.sol.find((x) => x.id === st.reemAbierta);
             if (s) precargarRotativo(s, ev.target.value);
