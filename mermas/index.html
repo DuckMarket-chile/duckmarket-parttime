@@ -1,97 +1,136 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mermas · Duck Market</title>
 <meta name="robots" content="noindex, nofollow">
-<style>
-  :root { --azul: #12355b; --gris: #f4f6f9; --borde: #c9d3df; --texto: #1b2430; --rojo: #b3261e; --verde: #1e7b34; }
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--gris); color: var(--texto); }
-  header { background: var(--azul); color: #fff; padding: 14px 18px; display: flex; align-items: center; gap: 12px; }
-  header img { width: 36px; height: 36px; border-radius: 50%; background: #fff; }
-  header strong { font-size: 16px; flex: 1; font-weight: 700; }
-  header span { font-size: 14px; opacity: .85; }
-  header button { background: transparent; color: #fff; border: 1px solid #fff; border-radius: 10px; padding: 6px 12px; cursor: pointer; font-weight: 600; }
-  main { max-width: 760px; margin: 18px auto; padding: 0 14px; }
-  .tarjeta { background: #fff; border-radius: 20px; padding: 24px; margin-bottom: 16px; }
-  h2 { margin: 0 0 12px; font-size: 20px; color: var(--azul); }
-  h3 { margin: 0 0 10px; font-size: 16px; color: var(--azul); }
-  label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 6px; color: #3b4a5c; }
-  input, select { width: 100%; height: 44px; padding: 0 12px; font-size: 16px; border: 1px solid var(--borde); border-radius: 10px; font-family: inherit; }
-  button.principal { background: var(--azul); color: #fff; border: 0; border-radius: 10px; height: 44px; padding: 0 18px; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 14px; width: 100%; }
-  button.secundario { background: #fff; color: var(--azul); border: 1px solid var(--azul); border-radius: 10px; height: 44px; padding: 0 18px; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 10px; width: 100%; }
-  .resultado { display: block; width: 100%; text-align: left; background: #fff; border: 1px solid var(--borde); border-radius: 10px; padding: 12px 14px; margin-bottom: 8px; cursor: pointer; font-size: 15px; font-family: inherit; color: var(--texto); }
-  .resultado small { color: #5b6b7d; display: block; margin-top: 3px; }
-  .error { color: var(--rojo); font-size: 14px; min-height: 18px; margin-top: 10px; }
-  .ok { color: var(--verde); font-size: 14px; min-height: 18px; margin-top: 10px; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { text-align: left; padding: 9px 6px; border-bottom: 1px solid var(--borde); }
-  .vacio { color: #5b6b7d; font-size: 14px; }
-</style>
+<meta name="theme-color" content="#12355B">
+<title>Mermas · Duck Market</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23F2B705'/%3E%3Ctext x='20' y='28' font-family='Arial' font-weight='800' font-size='22' text-anchor='middle' fill='%2312355B'%3ED%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../estilos.css?v=2026.12.02.11">
 </head>
 <body>
-<header>
-  <img src="../logo_pato.png" alt="Duck Market">
-  <strong>Duck Market · Mermas</strong>
-  <span id="quien"></span>
-  <button id="salir" hidden>Salir</button>
-</header>
 
-<main>
-  <section id="login" class="tarjeta" hidden>
-    <h2>Ingresar</h2>
-    <form id="form-login">
-      <label for="usuario">Usuario</label>
+<!-- Ingreso -->
+<div id="login" class="login" hidden>
+  <form id="form-login" autocomplete="on">
+    <div class="marca">
+      <div class="logo"><img src="../logo_pato.png" alt="Duck Market"></div>
+      <div><b>Duck Market</b><br><span>Mermas</span></div>
+    </div>
+    <label class="campo">Usuario
       <input id="usuario" autocomplete="username" required>
-      <label for="clave">Clave</label>
+    </label>
+    <label class="campo">Clave
       <input id="clave" type="password" autocomplete="current-password" required>
-      <button class="principal" type="submit">Entrar</button>
-      <div id="error-login" class="error"></div>
-    </form>
-  </section>
+    </label>
+    <button class="btn pri" type="submit">Entrar</button>
+    <div id="error-login" class="error" hidden></div>
+  </form>
+</div>
 
-  <section id="sucursal" hidden>
-    <div class="tarjeta">
-      <h2 id="titulo"></h2>
-      <form id="form-buscar">
-        <label for="buscar">Buscar producto por PLU, código EAN o nombre</label>
-        <input id="buscar" autocomplete="off" placeholder="Ej: 1234, 7801234567890 o galleta">
-        <button class="principal" type="submit">Buscar</button>
-      </form>
-      <div id="resultados" style="margin-top:14px"></div>
+<!-- Aplicación -->
+<div id="app" class="app" hidden>
+  <aside class="menu" id="menu">
+    <div class="marca">
+      <div class="logo"><img src="../logo_pato.png" alt="Duck Market"></div>
+      <div><b>Duck Market</b><span>Mermas</span></div>
+    </div>
+    <div class="grupo">MERMAS</div>
+    <a href="#" id="ir-registro" class="activo">Registrar merma o consumo</a>
+    <a href="#" id="ir-hoy">Registros de hoy</a>
+    <div class="grupo" id="grupo-admin" hidden>GESTIÓN</div>
+    <a href="#" id="ir-proximo" hidden>Análisis y tablero</a>
+
+    <div class="yo">
+      <b id="quien"></b>
+      <span id="rol"></span>
+      <button id="salir" type="button">Cerrar sesión</button>
+    </div>
+  </aside>
+
+  <main class="principal">
+    <div class="barra-movil">
+      <button id="abrir-menu" type="button" aria-label="Menú">☰</button>
+      <b>Mermas</b>
     </div>
 
-    <form id="form-registro" class="tarjeta" hidden>
-      <h3>Registrar merma o consumo</h3>
-      <p id="producto-sel" style="margin:0 0 6px; font-size:15px"></p>
-      <label for="tipo">Tipo</label>
-      <select id="tipo" required></select>
-      <label for="cantidad">Cantidad (<span id="unidad"></span>)</label>
-      <input id="cantidad" type="number" inputmode="decimal" required>
-      <label for="motivo">Motivo (opcional)</label>
-      <input id="motivo" maxlength="200" autocomplete="off">
-      <button class="principal" type="submit">Registrar</button>
-      <button class="secundario" type="button" id="cancelar">Cancelar</button>
-      <div id="error-registro" class="error"></div>
-      <div id="ok-registro" class="ok"></div>
-    </form>
-
-    <div class="tarjeta">
-      <h3>Registros de hoy</h3>
-      <div id="hoy"></div>
+    <div class="cabecera">
+      <div class="titulo">
+        <h1 id="titulo">Mermas</h1>
+        <p id="subtitulo"></p>
+      </div>
     </div>
-  </section>
 
-  <section id="aviso" class="tarjeta" hidden>
-    <p>Esta vista todavía está en preparación.</p>
-  </section>
-</main>
+    <!-- Vista sucursal -->
+    <div id="vista-sucursal" hidden>
+      <div class="tarjetas">
+        <div class="tarjeta"><span>Registros de hoy</span><span class="cifra" id="total-hoy">0</span><small>en esta sucursal</small></div>
+        <div class="tarjeta"><span>Último registro</span><span class="cifra" id="ultimo-hora">—</span><small>hora de Chile</small></div>
+      </div>
+
+      <div class="rejilla">
+        <section class="caja" id="caja-buscar">
+          <div class="caja-tit"><h2>Buscar producto</h2></div>
+          <form id="form-buscar" style="display:flex; flex-direction:column; gap:12px">
+            <label class="campo">PLU, código EAN o nombre
+              <input id="buscar" autocomplete="off" placeholder="Ej: 1234, 7801234567890 o galleta">
+            </label>
+            <div class="botones">
+              <button class="btn pri" type="submit">Buscar</button>
+            </div>
+          </form>
+          <div id="resultados"></div>
+        </section>
+
+        <section class="caja" id="form-registro" hidden>
+          <div class="caja-tit"><h2>Registrar</h2></div>
+          <p id="producto-sel" class="nota"></p>
+          <form id="registrar-form" style="display:flex; flex-direction:column; gap:12px">
+            <label class="campo">Tipo
+              <select id="tipo" required></select>
+            </label>
+            <label class="campo">Cantidad (<span id="unidad"></span>)
+              <input id="cantidad" type="number" inputmode="decimal" required>
+            </label>
+            <label class="campo">Motivo (opcional)
+              <input id="motivo" maxlength="200" autocomplete="off">
+            </label>
+            <div class="botones">
+              <button class="btn pri" type="submit">Registrar</button>
+              <button class="btn" type="button" id="cancelar">Cancelar</button>
+            </div>
+            <div id="error-registro" class="error" hidden></div>
+          </form>
+        </section>
+
+        <section class="caja ancho2" id="caja-hoy">
+          <div class="caja-tit"><h2>Registros de hoy</h2></div>
+          <div class="tabla-caja" id="hoy"></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Otros roles -->
+    <div id="vista-proxima" hidden>
+      <div class="rejilla">
+        <section class="caja ancho2">
+          <div class="caja-tit"><h2>En preparación</h2></div>
+          <p class="nota">Esta vista todavía está en preparación.</p>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div id="mensaje" class="mensaje" hidden></div>
 
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
+// Clave pública (publishable): segura en el navegador; la protección la dan las reglas de acceso (RLS).
 const sb = createClient('https://dnaqxvpwubjaltaxkrpa.supabase.co', 'sb_publishable_DEBHKYFt1PwYvoy-OYxbsA_YBCW9nUI');
 
 const $ = id => document.getElementById(id);
@@ -100,57 +139,77 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 let usuarioId = null;
 let perfil = null;
 let productoElegido = null;
+let avisoTimer = null;
 
-function mostrarSeccion(id) {
-  for (const s of ['login', 'sucursal', 'aviso']) $(s).hidden = s !== id;
+function mostrarMensaje(texto, malo = false) {
+  const m = $('mensaje');
+  m.textContent = texto;
+  m.classList.toggle('mal', malo);
+  m.hidden = false;
+  clearTimeout(avisoTimer);
+  avisoTimer = setTimeout(() => { m.hidden = true; }, 3000);
 }
 
-function mostrarLogin(mensaje = '') {
-  $('quien').textContent = '';
-  $('salir').hidden = true;
-  mostrarSeccion('login');
-  $('error-login').textContent = mensaje;
+function mostrarVista(vista) {
+  $('login').hidden = vista !== 'login';
+  $('app').hidden = vista === 'login';
+  $('vista-sucursal').hidden = vista !== 'sucursal';
+  $('vista-proxima').hidden = vista !== 'proxima';
 }
+
+function cerrarMenuMovil() { $('menu').classList.remove('abierto'); }
 
 async function entrar(e) {
   e.preventDefault();
-  $('error-login').textContent = '';
+  $('error-login').hidden = true;
   const usuario = $('usuario').value.trim().toLowerCase();
   const { error } = await sb.auth.signInWithPassword({
     email: `${usuario}@mermas.duckmarket.cl`,
     password: $('clave').value
   });
-  if (error) { $('error-login').textContent = 'Usuario o clave incorrectos.'; return; }
+  if (error) {
+    $('error-login').textContent = 'Usuario o clave incorrectos.';
+    $('error-login').hidden = false;
+    return;
+  }
   $('clave').value = '';
   await cargarPerfil();
 }
 
 async function cargarPerfil() {
   const { data: { user } } = await sb.auth.getUser();
-  if (!user) return mostrarLogin();
+  if (!user) { mostrarVista('login'); return; }
   usuarioId = user.id;
 
   const { data, error } = await sb.from('mer_perfiles')
     .select('usuario, rol, sucursal_id').eq('user_id', user.id).single();
   if (error || !data) {
     await sb.auth.signOut();
-    return mostrarLogin('Tu usuario no tiene perfil de mermas. Avisa al administrador.');
+    mostrarVista('login');
+    $('error-login').textContent = 'Tu usuario no tiene perfil de mermas. Avisa al administrador.';
+    $('error-login').hidden = false;
+    return;
   }
   perfil = data;
   $('quien').textContent = data.usuario;
-  $('salir').hidden = false;
+  $('rol').textContent = data.rol === 'sucursal' ? 'Sucursal' : (data.rol === 'admin' ? 'Administrador' : 'Gerente');
 
   if (data.rol === 'sucursal') await iniciarSucursal();
-  else mostrarSeccion('aviso');
+  else {
+    $('titulo').textContent = 'Mermas';
+    $('subtitulo').textContent = 'Vista de ' + $('rol').textContent.toLowerCase();
+    mostrarVista('proxima');
+  }
 }
 
 async function iniciarSucursal() {
-  mostrarSeccion('sucursal');
+  mostrarVista('sucursal');
   const [{ data: suc }, { data: tipos }] = await Promise.all([
     sb.from('mer_sucursales').select('nombre').eq('id', perfil.sucursal_id).single(),
     sb.from('mer_tipos').select('id, nombre').order('nombre')
   ]);
   $('titulo').textContent = `Sucursal ${suc?.nombre ?? ''}`;
+  $('subtitulo').textContent = 'Registra mermas y consumos del día.';
   $('tipo').innerHTML = (tipos ?? []).map(t => `<option value="${t.id}">${esc(t.nombre)}</option>`).join('');
   await cargarHoy();
 }
@@ -161,8 +220,9 @@ async function buscar(e) {
   if (!q) return;
   const limpio = q.replace(/[,()*]/g, ' ');
   const cont = $('resultados');
-  cont.innerHTML = '<p class="vacio">Buscando…</p>';
+  cont.innerHTML = '<p class="nota">Buscando…</p>';
 
+  // Búsqueda por PLU o nombre (sin costos).
   const { data: porNombre, error } = await sb.from('mer_productos')
     .select('id, plu, descripcion, unidad')
     .eq('activo', true)
@@ -170,6 +230,7 @@ async function buscar(e) {
     .order('descripcion')
     .limit(20);
 
+  // Búsqueda por código EAN.
   let porEan = [];
   if (/^\d{6,14}$/.test(limpio)) {
     const { data } = await sb.from('mer_codigos_ean')
@@ -178,7 +239,7 @@ async function buscar(e) {
     porEan = (data ?? []).map(r => r.mer_productos).filter(p => p && p.activo);
   }
 
-  if (error) { cont.innerHTML = `<p class="error">No se pudo buscar.</p>`; return; }
+  if (error) { cont.innerHTML = '<p class="error">No se pudo buscar.</p>'; return; }
 
   const vistos = new Set();
   const lista = [...porEan, ...(porNombre ?? [])].filter(p => {
@@ -189,13 +250,14 @@ async function buscar(e) {
 
   if (!lista.length) { cont.innerHTML = '<p class="vacio">No encontramos ese producto.</p>'; return; }
 
-  cont.innerHTML = '';
+  cont.innerHTML = '<div class="sugerencias"></div>';
+  const caja = cont.firstElementChild;
   for (const p of lista) {
     const b = document.createElement('button');
-    b.className = 'resultado';
+    b.type = 'button';
     b.innerHTML = `${esc(p.descripcion)}<small>PLU ${esc(p.plu ?? '—')} · ${esc(p.unidad)}</small>`;
     b.addEventListener('click', () => elegir(p));
-    cont.appendChild(b);
+    caja.appendChild(b);
   }
 }
 
@@ -208,8 +270,7 @@ function elegir(p) {
   $('cantidad').min = kg ? '0.01' : '1';
   $('cantidad').value = '';
   $('motivo').value = '';
-  $('error-registro').textContent = '';
-  $('ok-registro').textContent = '';
+  $('error-registro').hidden = true;
   $('form-registro').hidden = false;
   $('cantidad').focus();
 }
@@ -221,14 +282,13 @@ function cerrarRegistro() {
 
 async function registrar(e) {
   e.preventDefault();
-  $('error-registro').textContent = '';
-  $('ok-registro').textContent = '';
+  $('error-registro').hidden = true;
   if (!productoElegido) return;
 
   let cantidad = Number($('cantidad').value);
-  if (!(cantidad > 0)) { $('error-registro').textContent = 'La cantidad debe ser mayor que cero.'; return; }
+  if (!(cantidad > 0)) { mostrarError('La cantidad debe ser mayor que cero.'); return; }
   if (productoElegido.unidad === 'UN') {
-    if (!Number.isInteger(cantidad)) { $('error-registro').textContent = 'Los productos por unidad se registran en números enteros.'; return; }
+    if (!Number.isInteger(cantidad)) { mostrarError('Los productos por unidad se registran en números enteros.'); return; }
   } else {
     cantidad = Math.round(cantidad * 100) / 100;
   }
@@ -242,32 +302,53 @@ async function registrar(e) {
     usuario_id: usuarioId
   });
 
-  if (error) { $('error-registro').textContent = 'No se pudo guardar el registro. Intenta de nuevo.'; return; }
+  if (error) { mostrarError('No se pudo guardar el registro. Intenta de nuevo.'); return; }
 
-  $('ok-registro').textContent = 'Registro guardado.';
+  mostrarMensaje('Registro guardado.');
   cerrarRegistro();
   $('buscar').value = '';
   $('resultados').innerHTML = '';
   await cargarHoy();
 }
 
+function mostrarError(texto) {
+  $('error-registro').textContent = texto;
+  $('error-registro').hidden = false;
+}
+
 async function cargarHoy() {
   const inicio = new Date();
   inicio.setHours(0, 0, 0, 0);
+  // Sin costos: solo se piden producto, tipo, cantidad y hora.
   const { data, error } = await sb.from('mer_registros')
     .select('id, cantidad, motivo, creado_en, mer_productos(descripcion, unidad), mer_tipos(nombre)')
     .gte('creado_en', inicio.toISOString())
     .order('creado_en', { ascending: false });
 
   if (error) { $('hoy').innerHTML = '<p class="error">No se pudieron cargar los registros.</p>'; return; }
+
+  $('total-hoy').textContent = data?.length ?? 0;
+  $('ultimo-hora').textContent = data?.length
+    ? new Date(data[0].creado_en).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Santiago' })
+    : '—';
+
   if (!data?.length) { $('hoy').innerHTML = '<p class="vacio">Aún no hay registros hoy.</p>'; return; }
 
   const filas = data.map(r => {
     const hora = new Date(r.creado_en).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Santiago' });
     const cant = r.mer_productos?.unidad === 'KG' ? Number(r.cantidad).toFixed(2) + ' kg' : Number(r.cantidad) + ' un';
-    return `<tr><td>${hora}</td><td>${esc(r.mer_productos?.descripcion)}</td><td>${esc(r.mer_tipos?.nombre)}</td><td>${cant}</td><td>${esc(r.motivo ?? '')}</td></tr>`;
+    return `<tr>
+      <td data-t="Hora">${hora}</td>
+      <td class="fuerte" data-t="Producto">${esc(r.mer_productos?.descripcion)}</td>
+      <td data-t="Tipo">${esc(r.mer_tipos?.nombre)}</td>
+      <td class="num" data-t="Cantidad">${cant}</td>
+      <td class="gris" data-t="Motivo">${esc(r.motivo ?? '')}</td>
+    </tr>`;
   }).join('');
-  $('hoy').innerHTML = `<table><thead><tr><th>Hora</th><th>Producto</th><th>Tipo</th><th>Cantidad</th><th>Motivo</th></tr></thead><tbody>${filas}</tbody></table>`;
+  $('hoy').innerHTML = `<table class="tarjetas-movil">
+    <thead><tr><th>Hora</th><th>Producto</th><th>Tipo</th><th class="num">Cantidad</th><th>Motivo</th></tr></thead>
+    <tbody>${filas}</tbody>
+  </table>`;
 }
 
 async function salir() {
@@ -275,9 +356,14 @@ async function salir() {
   location.reload();
 }
 
+// Navegación del menú (la sucursal solo tiene una vista; estos enlaces llevan a sus cajas).
+$('ir-registro').addEventListener('click', e => { e.preventDefault(); cerrarMenuMovil(); $('caja-buscar').scrollIntoView({ behavior: 'smooth' }); });
+$('ir-hoy').addEventListener('click', e => { e.preventDefault(); cerrarMenuMovil(); $('caja-hoy').scrollIntoView({ behavior: 'smooth' }); });
+$('abrir-menu').addEventListener('click', () => $('menu').classList.toggle('abierto'));
+
 $('form-login').addEventListener('submit', entrar);
 $('form-buscar').addEventListener('submit', buscar);
-$('form-registro').addEventListener('submit', registrar);
+$('registrar-form').addEventListener('submit', registrar);
 $('cancelar').addEventListener('click', cerrarRegistro);
 $('salir').addEventListener('click', salir);
 
