@@ -403,7 +403,21 @@ async function iniciarGerencia() {
   $('subtitulo').textContent = 'Mermas y consumos del mes, valorados a costo.';
   $('grupo-admin').hidden = false;
   $('ir-tablero').hidden = false;
+  $('ir-registro').hidden = true;
+  $('ir-hoy').hidden = true;
   await cargarTablero();
+}
+
+// Supabase entrega máximo 1.000 filas por consulta: se pide por páginas hasta traer todo.
+async function cargarRegistrosCompletos() {
+  const todos = [];
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await sb.rpc('mer_registros_costos').range(desde, desde + 999);
+    if (error) return { data: null, error };
+    todos.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
+  return { data: todos, error: null };
 }
 
 async function cargarTablero() {
@@ -411,7 +425,7 @@ async function cargarTablero() {
     const [{ data: suc }, { data: tipos }, { data: regs, error }] = await Promise.all([
       sb.from('mer_sucursales').select('id, nombre').order('id'),
       sb.from('mer_tipos').select('id, nombre, categoria').order('categoria').order('nombre'),
-      sb.rpc('mer_registros_costos')
+      cargarRegistrosCompletos()
     ]);
     if (error) { $('g-tabla').innerHTML = '<p class="error">No se pudo cargar el tablero.</p>'; return; }
     datosTablero = { suc: suc ?? [], tipos: tipos ?? [], regs: regs ?? [] };
