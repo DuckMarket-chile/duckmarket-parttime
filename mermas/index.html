@@ -136,3 +136,837 @@
         </section>
       </div>
     </div>
+
+    <!-- Vista gerencia / administrador -->
+    <div id="vista-gerencia" hidden>
+      <div class="botones" style="margin-bottom:12px">
+        <label class="campo">Mes
+          <select id="g-mes"></select>
+        </label>
+      </div>
+      <div class="tarjetas">
+        <div class="tarjeta"><span>Gasto del período</span><span class="cifra" id="g-actual">$0</span><small id="g-periodo">—</small></div>
+        <div class="tarjeta"><span>Período de comparación</span><span class="cifra" id="g-base">$0</span><small id="g-periodo-base">—</small></div>
+        <div class="tarjeta"><span>Variación</span><span class="cifra" id="g-var">—</span><small>verde hasta +5%, amarillo hasta +15%</small></div>
+      </div>
+      <div class="rejilla">
+        <section class="caja ancho2">
+          <div class="caja-tit"><h2>Tablero por sucursal</h2></div>
+          <p class="nota">Mermas y consumos valorados a costo. Solo lectura.</p>
+          <div class="tabla-caja" id="g-tabla"></div>
+        </section>
+        <section class="caja ancho2">
+          <div class="caja-tit"><h2>Por categoría y tipo</h2></div>
+          <p class="nota">Merma con sus subcategorías, y consumo.</p>
+          <div class="tabla-caja" id="g-tipos"></div>
+        </section>
+        <section class="caja ancho2">
+          <div class="caja-tit"><h2>Alertas de merma</h2></div>
+          <p class="nota">Productos con merma en los 3 meses anteriores cuyo monto del mes duplica ese promedio (mínimo $50.000).</p>
+          <div class="tabla-caja" id="g-alertas"></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Vista reportes (admin y gerente) -->
+    <div id="vista-reportes" hidden>
+      <section class="caja ancho2 no-imprimir">
+        <div class="caja-tit"><h2>Filtros del reporte</h2></div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px">
+          <label class="campo">Desde<input id="r-desde" type="date"></label>
+          <label class="campo">Hasta<input id="r-hasta" type="date"></label>
+          <label class="campo">Sucursal<select id="r-suc"></select></label>
+          <label class="campo">Categoría<select id="r-cat"><option value="">Todas</option><option value="Merma">Merma</option><option value="Consumo">Consumo</option></select></label>
+          <label class="campo">Tipo<select id="r-tipo"></select></label>
+        </div>
+        <div class="botones" style="margin-top:12px">
+          <button class="btn pri" id="r-generar" type="button">Generar</button>
+          <button class="btn" id="r-excel" type="button">Descargar Excel</button>
+          <button class="btn" id="r-pdf" type="button">Guardar PDF / Imprimir</button>
+        </div>
+      </section>
+      <div id="r-resultado"></div>
+    </div>
+    <!-- Vista ayuda (todos los perfiles) -->
+    <div id="vista-ayuda" hidden>
+      <div class="ayuda">
+      <section class="caja ancho2">
+        <div class="caja-tit"><h2>Antes de empezar</h2></div>
+        <p>Esta ayuda explica cómo usar la app de mermas. Busca la sección que corresponde a tu perfil:</p>
+        <ul>
+          <li><b>Sucursal:</b> registrar mermas y consumos, revisar el día y ver los reportes de tu sucursal.</li>
+          <li><b>Administrador y gerencia:</b> tablero, alertas, reportes consolidados y exportación.</li>
+        </ul>
+        <p class="nota">Para ingresar, escribe tu usuario y tu clave y pulsa <b>Entrar</b>. Si no puedes ingresar o olvidaste tu clave, pide ayuda al administrador.</p>
+      </section>
+
+      <section class="caja ancho2">
+        <div class="caja-tit"><h2>Para sucursales</h2></div>
+        <h3>Registrar una merma o consumo</h3>
+        <ol>
+          <li>En el menú pulsa <b>Registrar merma o consumo</b>.</li>
+          <li>En <b>Buscar producto</b> escribe el PLU, el código de barras (EAN) o parte del nombre, y pulsa <b>Buscar</b>.</li>
+          <li>Elige el producto de la lista. Revisa que el PLU, el EAN, la unidad y el departamento sean los correctos.</li>
+          <li>Elige el <b>tipo</b>. Las categorías son <b>Merma</b> (vencido, dañado, robo / faltante) y <b>Consumo</b> (consumo interno).</li>
+          <li>Escribe la <b>cantidad</b>. Si el producto se mide en unidades (UN), escribe números enteros. Si se mide en kilos (KG), puedes usar dos decimales.</li>
+          <li>Si ayuda, escribe un <b>motivo</b>. Es opcional.</li>
+          <li>Pulsa <b>Registrar</b>. Aparece el aviso "Registro guardado".</li>
+        </ol>
+        <p class="nota">Para cancelar un registro en curso, pulsa <b>Cancelar</b>. Los registros no se editan desde la app: si te equivocas, avisa al administrador.</p>
+
+        <h3>Revisar los registros del día</h3>
+        <p>En la parte superior aparecen dos tarjetas: el total de <b>Registros de hoy</b> y la hora del <b>Último registro</b>. Más abajo, la lista <b>Registros de hoy</b> muestra cada registro con su hora, producto, tipo y cantidad.</p>
+
+        <h3>Ver los reportes de tu sucursal</h3>
+        <ol>
+          <li>En el menú pulsa <b>Reportes</b>.</li>
+          <li>Revisa <b>Desde</b> y <b>Hasta</b>. Por defecto aparece desde el primer día del mes hasta hoy.</li>
+          <li>Si quieres, filtra por <b>Categoría</b> o por <b>Tipo</b>.</li>
+          <li>Pulsa <b>Generar</b> para ver el resumen por categoría y tipo, y por departamento.</li>
+          <li>Para llevártelo, pulsa <b>Descargar Excel</b> o <b>Guardar PDF / Imprimir</b>. En la ventana de impresión elige "Guardar como PDF".</li>
+        </ol>
+        <p class="nota">En los reportes de tu sucursal solo aparecen tus registros. No se muestran valores de costo.</p>
+      </section>
+
+      <section class="caja ancho2">
+        <div class="caja-tit"><h2>Para administrador y gerencia</h2></div>
+        <h3>Tablero</h3>
+        <ul>
+          <li><b>Mes:</b> elige el mes en el selector. Por defecto aparece el mes actual.</li>
+          <li><b>Gasto del período:</b> valor a costo de las mermas y consumos del período. <b>Período de comparación:</b> el mismo tramo del mes anterior. Si eliges un mes cerrado, se compara el mes completo con el mes anterior.</li>
+          <li><b>Variación y semáforo:</b> <b>verde</b> hasta +5%, <b>amarillo</b> hasta +15%, <b>rojo</b> sobre +15%. "Sin base" significa que no hay datos en el período de comparación.</li>
+          <li><b>Tablero por sucursal:</b> compara cada sucursal y muestra el total.</li>
+          <li><b>Por categoría y tipo:</b> subtotales de Merma y Consumo, con el detalle por tipo.</li>
+          <li><b>Alertas de merma:</b> productos cuya merma del mes duplica el promedio de los 3 meses anteriores, con un mínimo de $50.000. Un producto sin merma en esos meses no aparece como alerta.</li>
+        </ul>
+
+        <h3>Reportes</h3>
+        <ol>
+          <li>En el menú pulsa <b>Reportes</b>.</li>
+          <li>Define <b>Desde</b>, <b>Hasta</b>, <b>Sucursal</b>, <b>Categoría</b> y <b>Tipo</b>, y pulsa <b>Generar</b>.</li>
+          <li>Revisa el resumen por sucursal y categoría, por categoría y tipo, y por departamento.</li>
+          <li>Descarga el <b>Excel</b> o pulsa <b>Guardar PDF / Imprimir</b>.</li>
+        </ol>
+        <p>El Excel incluye estas hojas: <b>Detalle</b> (un registro por fila), <b>Por sucursal</b>, <b>Por tipo</b> y <b>Por departamento</b>. Los reportes muestran valores a costo.</p>
+
+        <h3>Qué no hace la app</h3>
+        <ul>
+          <li>Administración y gerencia no registran mermas. El menú de registro es solo para sucursales.</li>
+          <li>Las altas de usuarios, los cambios de clave y los cambios de sucursal se hacen fuera de la app, con el administrador técnico.</li>
+        </ul>
+      </section>
+
+      <section class="caja ancho2">
+        <div class="caja-tit"><h2>Preguntas frecuentes</h2></div>
+        <ul>
+          <li><b>No encuentro un producto.</b> Prueba con el PLU o con el código de barras. Si sigue sin aparecer, avisa al administrador.</li>
+          <li><b>El tablero muestra $0.</b> Revisa el mes seleccionado. El mes actual solo cuenta los días transcurridos.</li>
+          <li><b>Me equivoqué en un registro.</b> Avisa al administrador. Los registros no se editan desde la app.</li>
+          <li><b>Olvidé mi clave.</b> Pide el cambio al administrador.</li>
+        </ul>
+      </section>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div id="mensaje" class="mensaje" hidden></div>
+
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+// Clave pública (publishable): segura en el navegador; la protección la dan las reglas de acceso (RLS).
+const sb = createClient('https://dnaqxvpwubjaltaxkrpa.supabase.co', 'sb_publishable_DEBHKYFt1PwYvoy-OYxbsA_YBCW9nUI');
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const dato = v => (v === null || v === undefined || v === '') ? '—' : esc(v);
+
+let usuarioId = null;
+let perfil = null;
+let productoElegido = null;
+let avisoTimer = null;
+let datosTablero = null;
+let tituloSucursal = 'Mermas';
+
+function mostrarMensaje(texto, malo = false) {
+  const m = $('mensaje');
+  m.textContent = texto;
+  m.classList.toggle('mal', malo);
+  m.hidden = false;
+  clearTimeout(avisoTimer);
+  avisoTimer = setTimeout(() => { m.hidden = true; }, 3000);
+}
+
+function mostrarVista(vista) {
+  $('login').hidden = vista !== 'login';
+  $('app').hidden = vista === 'login';
+  $('vista-sucursal').hidden = vista !== 'sucursal';
+  $('vista-gerencia').hidden = vista !== 'gerencia';
+  $('vista-reportes').hidden = vista !== 'reportes';
+  $('vista-ayuda').hidden = vista !== 'ayuda';
+}
+
+function cerrarMenuMovil() { $('menu').classList.remove('abierto'); }
+
+async function entrar(e) {
+  e.preventDefault();
+  $('error-login').hidden = true;
+  const usuario = $('usuario').value.trim().toLowerCase();
+  const { error } = await sb.auth.signInWithPassword({
+    email: `${usuario}@mermas.duckmarket.cl`,
+    password: $('clave').value
+  });
+  if (error) {
+    $('error-login').textContent = 'Usuario o clave incorrectos.';
+    $('error-login').hidden = false;
+    return;
+  }
+  $('clave').value = '';
+  await cargarPerfil();
+}
+
+async function cargarPerfil() {
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) { mostrarVista('login'); return; }
+  usuarioId = user.id;
+
+  const { data, error } = await sb.from('mer_perfiles')
+    .select('usuario, rol, sucursal_id').eq('user_id', user.id).single();
+  if (error || !data) {
+    await sb.auth.signOut();
+    mostrarVista('login');
+    $('error-login').textContent = 'Tu usuario no tiene perfil de mermas. Avisa al administrador.';
+    $('error-login').hidden = false;
+    return;
+  }
+  perfil = data;
+  $('quien').textContent = data.usuario;
+  $('rol').textContent = data.rol === 'sucursal' ? 'Sucursal' : (data.rol === 'admin' ? 'Administrador' : 'Gerente');
+
+  if (data.rol === 'sucursal') await iniciarSucursal();
+  else await iniciarGerencia();
+}
+
+async function iniciarSucursal() {
+  mostrarVista('sucursal');
+  const [{ data: suc }, { data: tipos }] = await Promise.all([
+    sb.from('mer_sucursales').select('nombre').eq('id', perfil.sucursal_id).single(),
+    sb.from('mer_tipos').select('id, nombre, categoria').order('categoria').order('nombre')
+  ]);
+  tituloSucursal = `Sucursal ${suc?.nombre ?? ''}`;
+  $('titulo').textContent = tituloSucursal;
+  $('grupo-admin').hidden = false;
+  $('ir-reportes').hidden = false;
+  $('subtitulo').textContent = 'Registra mermas y consumos del día.';
+  $('tipo').innerHTML = (tipos ?? []).map(t => `<option value="${t.id}">${esc(t.categoria)}: ${esc(t.nombre)}</option>`).join('');
+  await cargarHoy();
+}
+
+async function buscar(e) {
+  e.preventDefault();
+  const q = $('buscar').value.trim();
+  if (!q) return;
+  const limpio = q.replace(/[,()*]/g, ' ');
+  const cont = $('resultados');
+  cont.innerHTML = '<p class="nota">Buscando…</p>';
+
+  const CAMPOS = 'id, plu, descripcion, unidad, departamento';
+
+  // Búsqueda por PLU o nombre (sin costos).
+  const { data: porNombre, error } = await sb.from('mer_productos')
+    .select(CAMPOS)
+    .eq('activo', true)
+    .or(`plu.eq.${limpio},descripcion.ilike.*${limpio}*`)
+    .order('descripcion')
+    .limit(20);
+
+  if (error) { cont.innerHTML = '<p class="error">No se pudo buscar.</p>'; return; }
+
+  // Búsqueda por código EAN.
+  let porEan = [];
+  if (/^\d{6,14}$/.test(limpio)) {
+    const { data } = await sb.from('mer_codigos_ean')
+      .select(`mer_productos(${CAMPOS}, activo)`)
+      .eq('ean', limpio);
+    porEan = (data ?? []).map(r => r.mer_productos).filter(p => p && p.activo);
+  }
+
+  const vistos = new Set();
+  const lista = [...porEan, ...(porNombre ?? [])].filter(p => {
+    if (vistos.has(p.id)) return false;
+    vistos.add(p.id);
+    return true;
+  });
+
+  if (!lista.length) { cont.innerHTML = '<p class="vacio">No encontramos ese producto.</p>'; return; }
+
+  // Códigos EAN de los productos encontrados.
+  const eanPor = {};
+  const { data: eans } = await sb.from('mer_codigos_ean')
+    .select('producto_id, ean')
+    .in('producto_id', lista.map(p => p.id));
+  for (const r of eans ?? []) (eanPor[r.producto_id] ??= []).push(r.ean);
+  lista.forEach(p => { p.eans = eanPor[p.id] ?? []; });
+
+  cont.innerHTML = '<div class="sugerencias"></div>';
+  const caja = cont.firstElementChild;
+  for (const p of lista) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.innerHTML = `${esc(p.descripcion)}
+      <small>PLU ${dato(p.plu)} · EAN ${p.eans.length ? esc(p.eans.join(', ')) : '—'} · ${esc(p.unidad)}<br>
+      Departamento: ${dato(p.departamento)}</small>`;
+    b.addEventListener('click', () => elegir(p));
+    caja.appendChild(b);
+  }
+}
+
+// ---------- Escáner de códigos con la cámara (celular)
+let lector = null;
+
+async function abrirEscaner() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    mostrarMensaje('Este navegador no permite usar la cámara.', true);
+    return;
+  }
+  $('escaner').hidden = false;
+  try {
+    // La librería se carga solo al usar el escáner, para que un fallo aquí no afecte la app.
+    const { BrowserMultiFormatReader } = await import('https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/+esm');
+    lector = new BrowserMultiFormatReader();
+    // Usa la cámara trasera del celular.
+    await lector.decodeFromConstraints({ video: { facingMode: 'environment' } }, $('video'), (resultado) => {
+      if (!resultado) return;
+      const codigo = resultado.getText();
+      cerrarEscaner();
+      $('buscar').value = codigo;
+      $('form-buscar').requestSubmit();
+    });
+  } catch (err) {
+    cerrarEscaner();
+    mostrarMensaje('No se pudo abrir la cámara. Revisa el permiso del navegador.', true);
+  }
+}
+
+function cerrarEscaner() {
+  if (lector) { lector.reset(); lector = null; }
+  $('escaner').hidden = true;
+}
+
+function elegir(p) {
+  productoElegido = p;
+  $('producto-sel').innerHTML = `
+    <b>${esc(p.descripcion)}</b><br>
+    PLU ${dato(p.plu)} · EAN ${p.eans?.length ? esc(p.eans.join(', ')) : '—'} · Unidad ${esc(p.unidad)}<br>
+    Departamento: ${dato(p.departamento)}`;
+  $('unidad').textContent = p.unidad;
+  const kg = p.unidad === 'KG';
+  $('cantidad').step = kg ? '0.01' : '1';
+  $('cantidad').min = kg ? '0.01' : '1';
+  $('cantidad').value = '';
+  $('motivo').value = '';
+  $('error-registro').hidden = true;
+  $('form-registro').hidden = false;
+  $('cantidad').focus();
+}
+
+function cerrarRegistro() {
+  productoElegido = null;
+  $('form-registro').hidden = true;
+}
+
+async function registrar(e) {
+  e.preventDefault();
+  $('error-registro').hidden = true;
+  if (!productoElegido) return;
+
+  let cantidad = Number($('cantidad').value);
+  if (!(cantidad > 0)) { mostrarError('La cantidad debe ser mayor que cero.'); return; }
+  if (productoElegido.unidad === 'UN') {
+    if (!Number.isInteger(cantidad)) { mostrarError('Los productos por unidad se registran en números enteros.'); return; }
+  } else {
+    cantidad = Math.round(cantidad * 100) / 100;
+  }
+
+  const { error } = await sb.from('mer_registros').insert({
+    sucursal_id: perfil.sucursal_id,
+    producto_id: productoElegido.id,
+    tipo_id: Number($('tipo').value),
+    cantidad,
+    motivo: $('motivo').value.trim() || null,
+    usuario_id: usuarioId
+  });
+
+  if (error) { mostrarError('No se pudo guardar el registro. Intenta de nuevo.'); return; }
+
+  mostrarMensaje('Registro guardado.');
+  cerrarRegistro();
+  $('buscar').value = '';
+  $('resultados').innerHTML = '';
+  await cargarHoy();
+}
+
+function mostrarError(texto) {
+  $('error-registro').textContent = texto;
+  $('error-registro').hidden = false;
+}
+
+async function cargarHoy() {
+  const inicio = new Date();
+  inicio.setHours(0, 0, 0, 0);
+  // Sin costos: solo se piden producto, tipo, cantidad y hora.
+  const { data, error } = await sb.from('mer_registros')
+    .select('id, cantidad, motivo, creado_en, mer_productos(descripcion, unidad, departamento), mer_tipos(nombre, categoria)')
+    .gte('creado_en', inicio.toISOString())
+    .order('creado_en', { ascending: false });
+
+  if (error) { $('hoy').innerHTML = '<p class="error">No se pudieron cargar los registros.</p>'; return; }
+
+  $('total-hoy').textContent = data?.length ?? 0;
+  $('ultimo-hora').textContent = data?.length
+    ? new Date(data[0].creado_en).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Santiago' })
+    : '—';
+
+  if (!data?.length) { $('hoy').innerHTML = '<p class="vacio">Aún no hay registros hoy.</p>'; return; }
+
+  const filas = data.map(r => {
+    const hora = new Date(r.creado_en).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Santiago' });
+    const cant = r.mer_productos?.unidad === 'KG' ? Number(r.cantidad).toFixed(2) + ' kg' : Number(r.cantidad) + ' un';
+    return `<tr>
+      <td data-t="Hora">${hora}</td>
+      <td class="fuerte" data-t="Producto">${esc(r.mer_productos?.descripcion)}<br><small class="gris">${dato(r.mer_productos?.departamento)}</small></td>
+      <td data-t="Tipo">${esc(r.mer_tipos?.categoria)}: ${esc(r.mer_tipos?.nombre)}</td>
+      <td class="num" data-t="Cantidad">${cant}</td>
+      <td class="gris" data-t="Motivo">${esc(r.motivo ?? '')}</td>
+    </tr>`;
+  }).join('');
+  $('hoy').innerHTML = `<table class="tarjetas-movil">
+    <thead><tr><th>Hora</th><th>Producto</th><th>Tipo</th><th class="num">Cantidad</th><th>Motivo</th></tr></thead>
+    <tbody>${filas}</tbody>
+  </table>`;
+}
+
+// ---------- Gerencia / administrador: tablero (solo lectura, valorado a costo)
+const fmtDiaChile = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit' });
+const pesos = n => '$' + Math.round(Number(n) || 0).toLocaleString('es-CL');
+const NOMBRES_MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const nombreMes = ym => `${NOMBRES_MES[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
+const diasEnMes = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+const pct = (actual, base) => base ? ((actual - base) / base * 100).toFixed(1).replace('.', ',') + '%' : '—';
+
+function semaforo(actual, base) {
+  if (!base) return { txt: 'Sin base', cls: 'neu' };
+  const v = (actual - base) / base;
+  if (v <= 0.05) return { txt: 'Verde', cls: 'ok' };
+  if (v <= 0.15) return { txt: 'Amarillo', cls: 'aviso' };
+  return { txt: 'Rojo', cls: 'mal' };
+}
+
+async function iniciarGerencia() {
+  mostrarVista('gerencia');
+  $('titulo').textContent = 'Tablero';
+  $('subtitulo').textContent = 'Mermas y consumos del mes, valorados a costo.';
+  $('grupo-admin').hidden = false;
+  $('ir-tablero').hidden = false;
+  $('ir-reportes').hidden = false;
+  $('ir-registro').hidden = true;
+  $('ir-hoy').hidden = true;
+  await cargarTablero();
+}
+
+// Supabase entrega máximo 1.000 filas por consulta: se pide por páginas hasta traer todo.
+async function cargarRegistrosCompletos() {
+  const todos = [];
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await sb.rpc('mer_registros_costos').range(desde, desde + 999);
+    if (error) return { data: null, error };
+    todos.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
+  return { data: todos, error: null };
+}
+
+async function cargarTablero() {
+  if (!datosTablero) {
+    const [{ data: suc }, { data: tipos }, { data: regs, error }] = await Promise.all([
+      sb.from('mer_sucursales').select('id, nombre').order('id'),
+      sb.from('mer_tipos').select('id, nombre, categoria').order('categoria').order('nombre'),
+      cargarRegistrosCompletos()
+    ]);
+    if (error) { $('g-tabla').innerHTML = '<p class="error">No se pudo cargar el tablero.</p>'; return; }
+    datosTablero = { suc: suc ?? [], tipos: tipos ?? [], regs: regs ?? [] };
+  }
+  const { suc, tipos, regs } = datosTablero;
+
+  // Mes de hoy en Chile y lista de meses con datos.
+  const hoy = fmtDiaChile.format(new Date());
+  const mesHoy = hoy.slice(0, 7);
+  const meses = [...new Set([mesHoy, ...regs.map(r => fmtDiaChile.format(new Date(r.creado_en)).slice(0, 7))])].sort().reverse();
+  const sel = $('g-mes');
+  const previo = sel.value;
+  sel.innerHTML = meses.map(ym => `<option value="${ym}">${nombreMes(ym)}</option>`).join('');
+  sel.value = meses.includes(previo) ? previo : mesHoy;
+
+  const mes = sel.value;
+  const [y, m] = mes.split('-').map(Number);
+  const esActual = mes === mesHoy;
+  const dHoy = Number(hoy.slice(8, 10));
+  const d = esActual ? dHoy : diasEnMes(y, m);
+
+  const py = m === 1 ? y - 1 : y;
+  const pm = m === 1 ? 12 : m - 1;
+  const mesPrev = `${py}-${String(pm).padStart(2, '0')}`;
+  const diasPrev = diasEnMes(py, pm);
+  const diaBase = esActual ? Math.min(dHoy, diasPrev) : diasPrev;
+
+  const porTipo = {};
+  for (const t of tipos) porTipo[t.id] = { nombre: t.nombre, categoria: t.categoria, actual: 0, base: 0 };
+  const acum = {};
+  for (const s of suc) acum[s.id] = { nombre: s.nombre, actual: 0, base: 0 };
+  const total = { actual: 0, base: 0 };
+
+  for (const r of regs) {
+    const dia = fmtDiaChile.format(new Date(r.creado_en)); // YYYY-MM-DD en Chile
+    const ym = dia.slice(0, 7);
+    const diaNum = Number(dia.slice(8, 10));
+    const valor = Number(r.valor_costo) || 0;
+    let bucket = null;
+    if (ym === mes && diaNum <= d) bucket = 'actual';
+    else if (ym === mesPrev && diaNum <= diaBase) bucket = 'base';
+    if (!bucket) continue;
+    if (acum[r.sucursal_id]) acum[r.sucursal_id][bucket] += valor;
+    total[bucket] += valor;
+    if (porTipo[r.tipo_id]) porTipo[r.tipo_id][bucket] += valor;
+  }
+
+  const sem = semaforo(total.actual, total.base);
+  $('g-actual').textContent = pesos(total.actual);
+  $('g-base').textContent = pesos(total.base);
+  $('g-periodo').textContent = esActual
+    ? `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')} del mes actual`
+    : `mes completo de ${nombreMes(mes)}`;
+  $('g-periodo-base').textContent = esActual
+    ? `días 1 al ${diaBase} de ${nombreMes(mesPrev)}`
+    : `mes completo de ${nombreMes(mesPrev)}`;
+  $('g-var').textContent = pct(total.actual, total.base);
+
+  const filas = Object.values(acum).map(s => {
+    const x = semaforo(s.actual, s.base);
+    return `<tr>
+      <td class="fuerte" data-t="Sucursal">${esc(s.nombre)}</td>
+      <td class="num" data-t="Mes actual">${pesos(s.actual)}</td>
+      <td class="num" data-t="Comparación">${pesos(s.base)}</td>
+      <td class="num" data-t="Variación">${pct(s.actual, s.base)}</td>
+      <td data-t="Semáforo"><span class="est ${x.cls}">${x.txt}</span></td>
+    </tr>`;
+  }).join('');
+
+  $('g-tabla').innerHTML = `<table class="tarjetas-movil">
+    <thead><tr><th>Sucursal</th><th class="num">Mes actual</th><th class="num">Comparación</th><th class="num">Variación</th><th>Semáforo</th></tr></thead>
+    <tbody>${filas}</tbody>
+    <tfoot><tr><td>Total</td><td class="num">${pesos(total.actual)}</td><td class="num">${pesos(total.base)}</td><td class="num">${pct(total.actual, total.base)}</td><td><span class="est ${sem.cls}">${sem.txt}</span></td></tr></tfoot>
+  </table>`;
+
+  // Por categoría: subtotal de cada categoría y luego sus tipos.
+  const categorias = [...new Set(Object.values(porTipo).map(t => t.categoria))];
+  const filasTipo = categorias.map(cat => {
+    const items = Object.values(porTipo).filter(t => t.categoria === cat);
+    const sub = items.reduce((a, t) => ({ actual: a.actual + t.actual, base: a.base + t.base }), { actual: 0, base: 0 });
+    const cabecera = `<tr class="fuerte">
+      <td data-t="Categoría"><b>${esc(cat)}</b></td>
+      <td class="num" data-t="Mes actual"><b>${pesos(sub.actual)}</b></td>
+      <td class="num" data-t="Comparación"><b>${pesos(sub.base)}</b></td>
+      <td class="num" data-t="Variación"><b>${pct(sub.actual, sub.base)}</b></td></tr>`;
+    const detalle = items.map(t => `<tr>
+      <td data-t="Tipo">&nbsp;&nbsp;${esc(t.nombre)}</td>
+      <td class="num" data-t="Mes actual">${pesos(t.actual)}</td>
+      <td class="num" data-t="Comparación">${pesos(t.base)}</td>
+      <td class="num" data-t="Variación">${pct(t.actual, t.base)}</td></tr>`).join('');
+    return cabecera + detalle;
+  }).join('');
+  $('g-tipos').innerHTML = `<table class="tarjetas-movil">
+    <thead><tr><th>Categoría / tipo</th><th class="num">Mes actual</th><th class="num">Comparación</th><th class="num">Variación</th></tr></thead>
+    <tbody>${filasTipo}</tbody>
+  </table>`;
+  await renderAlertas(mes, suc, tipos, regs);
+}
+
+async function renderAlertas(mes, suc, tipos, regs) {
+  const prods = await cargarProductos();
+  const sucNombre = Object.fromEntries(suc.map(s => [s.id, s.nombre]));
+  const categoriaPor = Object.fromEntries(tipos.map(t => [t.id, t.categoria]));
+  const [y, m] = mes.split('-').map(Number);
+  const previos = [1, 2, 3].map(i => {
+    const d = new Date(Date.UTC(y, m - 1 - i, 1));
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+  });
+  const acum = {};
+  for (const r of regs) {
+    if (categoriaPor[r.tipo_id] !== 'Merma') continue;
+    const ym = fmtDiaChile.format(new Date(r.creado_en)).slice(0, 7);
+    const enActual = ym === mes;
+    if (!enActual && !previos.includes(ym)) continue;
+    const k = r.sucursal_id + '|' + r.producto_id;
+    acum[k] ??= { sucursal: sucNombre[r.sucursal_id] ?? '', producto: prods[r.producto_id]?.descripcion ?? '', actual: 0, previo: 0 };
+    const valor = Number(r.valor_costo) || 0;
+    if (enActual) acum[k].actual += valor; else acum[k].previo += valor;
+  }
+  const alertas = Object.values(acum)
+    .map(a => ({ ...a, promedio: a.previo / 3 }))
+    .filter(a => a.promedio > 0 && a.actual >= 50000 && a.actual >= 2 * a.promedio)
+    .sort((a, b) => b.actual - a.actual)
+    .slice(0, 15);
+  $('g-alertas').innerHTML = alertas.length
+    ? `<table class="tarjetas-movil">
+    <thead><tr><th>Sucursal</th><th>Producto</th><th class="num">Mes actual</th><th class="num">Promedio 3 meses</th></tr></thead>
+    <tbody>${alertas.map(a => `<tr>
+      <td data-t="Sucursal">${esc(a.sucursal)}</td>
+      <td data-t="Producto">${esc(a.producto)}</td>
+      <td class="num" data-t="Mes actual">${pesos(a.actual)}</td>
+      <td class="num" data-t="Promedio 3 meses">${pesos(a.promedio)}</td></tr>`).join('')}</tbody>
+  </table>`
+    : '<p class="vacio">Sin alertas para este mes.</p>';
+}
+
+// ---------- Reportes: admin y gerente ven valores a costo; cada sucursal ve solo sus registros, sin costos
+let productosMapa = null;
+let ultimoReporte = null;
+let basesReporte = null;
+let filtrosListos = false;
+
+const esGerencia = () => perfil?.rol !== 'sucursal';
+
+async function cargarProductos() {
+  if (productosMapa) return productosMapa;
+  const mapa = {};
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await sb.from('mer_productos')
+      .select('id, plu, descripcion, unidad, departamento')
+      .order('id')
+      .range(desde, desde + 999);
+    if (error) throw error;
+    for (const p of data ?? []) mapa[p.id] = p;
+    if (!data || data.length < 1000) break;
+  }
+  productosMapa = mapa;
+  return mapa;
+}
+
+// Solo registros de la sucursal del usuario, sin columnas de costo.
+async function cargarRegistrosSucursal() {
+  const todos = [];
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await sb.from('mer_registros')
+      .select('id, sucursal_id, producto_id, tipo_id, cantidad, creado_en')
+      .eq('sucursal_id', perfil.sucursal_id)
+      .order('id')
+      .range(desde, desde + 999);
+    if (error) throw error;
+    todos.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
+  return todos;
+}
+
+async function cargarBasesReporte() {
+  if (basesReporte) return basesReporte;
+  if (esGerencia()) {
+    if (!datosTablero) await cargarTablero();
+    if (!datosTablero) throw new Error('Sin datos del tablero');
+    basesReporte = { suc: datosTablero.suc, tipos: datosTablero.tipos, regs: datosTablero.regs };
+  } else {
+    const [{ data: suc }, { data: tipos }, regs] = await Promise.all([
+      sb.from('mer_sucursales').select('id, nombre').eq('id', perfil.sucursal_id),
+      sb.from('mer_tipos').select('id, nombre, categoria').order('categoria').order('nombre'),
+      cargarRegistrosSucursal()
+    ]);
+    basesReporte = { suc: suc ?? [], tipos: tipos ?? [], regs };
+  }
+  return basesReporte;
+}
+
+async function iniciarReportes() {
+  const { suc, tipos } = await cargarBasesReporte();
+  if (!filtrosListos) {
+    const hoyTxt = fmtDiaChile.format(new Date());
+    $('r-suc').innerHTML = (esGerencia() ? '<option value="">Todas</option>' : '') +
+      suc.map(s => `<option value="${s.id}">${esc(s.nombre)}</option>`).join('');
+    $('r-suc').parentElement.hidden = !esGerencia();
+    $('r-tipo').innerHTML = '<option value="">Todos</option>' +
+      tipos.map(t => `<option value="${t.id}">${esc(t.categoria)}: ${esc(t.nombre)}</option>`).join('');
+    $('r-desde').value = hoyTxt.slice(0, 8) + '01';
+    $('r-hasta').value = hoyTxt;
+    filtrosListos = true;
+  }
+  await cargarProductos();
+}
+
+function agrupar(filas, claveFn, datosFn) {
+  const m = {};
+  for (const f of filas) {
+    const k = claveFn(f);
+    m[k] ??= { ...datosFn(f), Registros: 0, 'Valor a costo': 0 };
+    m[k].Registros++;
+    m[k]['Valor a costo'] += f.valor;
+  }
+  return Object.values(m);
+}
+
+const quitarValor = (rows, gerencia) => gerencia ? rows : rows.map(({ 'Valor a costo': _v, ...resto }) => resto);
+
+function tablaHTML(rows) {
+  if (!rows.length) return '<p class="vacio">Sin registros en este rango.</p>';
+  const cols = Object.keys(rows[0]);
+  const esNum = c => c === 'Registros' || c.startsWith('Valor');
+  const celda = (r, c) => c.startsWith('Valor') ? pesos(r[c]) : esc(r[c]);
+  return `<table class="tarjetas-movil">
+    <thead><tr>${cols.map(c => `<th class="${esNum(c) ? 'num' : ''}">${esc(c)}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(r => `<tr>${cols.map(c => `<td class="${esNum(c) ? 'num' : ''}" data-t="${esc(c)}">${celda(r, c)}</td>`).join('')}</tr>`).join('')}</tbody>
+  </table>`;
+}
+
+async function generarReporte() {
+  const desde = $('r-desde').value;
+  const hasta = $('r-hasta').value;
+  if (!desde || !hasta || desde > hasta) {
+    $('r-resultado').innerHTML = '<p class="error">Revisa el rango de fechas: "Desde" no puede ser posterior a "Hasta".</p>';
+    return;
+  }
+  $('r-resultado').innerHTML = '<p class="nota">Generando reporte…</p>';
+  try {
+    const [prods, { suc, tipos, regs }] = await Promise.all([cargarProductos(), cargarBasesReporte()]);
+    const gerencia = esGerencia();
+    const sucNombre = Object.fromEntries(suc.map(s => [s.id, s.nombre]));
+    const tipoPor = Object.fromEntries(tipos.map(t => [t.id, t]));
+    // Una sucursal siempre queda limitada a la suya, aunque cambie el filtro.
+    const fSuc = gerencia ? $('r-suc').value : String(perfil.sucursal_id);
+    const fCat = $('r-cat').value;
+    const fTipo = $('r-tipo').value;
+
+    const filas = [];
+    for (const r of regs) {
+      const dia = fmtDiaChile.format(new Date(r.creado_en));
+      if (dia < desde || dia > hasta) continue;
+      if (fSuc && String(r.sucursal_id) !== fSuc) continue;
+      if (fTipo && String(r.tipo_id) !== fTipo) continue;
+      const t = tipoPor[r.tipo_id] ?? {};
+      if (fCat && t.categoria !== fCat) continue;
+      const p = prods[r.producto_id] ?? {};
+      filas.push({
+        fecha: dia,
+        sucursal: sucNombre[r.sucursal_id] ?? '',
+        categoria: t.categoria ?? '',
+        tipo: t.nombre ?? '',
+        plu: p.plu ?? '',
+        producto: p.descripcion ?? '',
+        departamento: p.departamento || 'Sin departamento',
+        unidad: p.unidad ?? '',
+        cantidad: Number(r.cantidad) || 0,
+        costo_unitario: gerencia ? (Number(r.costo_unitario) || 0) : null,
+        valor: gerencia ? (Number(r.valor_costo) || 0) : 0
+      });
+    }
+
+    const resumenSuc = agrupar(filas, f => f.sucursal + '|' + f.categoria, f => ({ Sucursal: f.sucursal, Categoría: f.categoria }))
+      .sort((a, b) => a.Sucursal.localeCompare(b.Sucursal) || a.Categoría.localeCompare(b.Categoría));
+    const resumenTipo = agrupar(filas, f => f.categoria + '|' + f.tipo, f => ({ Categoría: f.categoria, Tipo: f.tipo }))
+      .sort((a, b) => a.Categoría.localeCompare(b.Categoría) || a.Tipo.localeCompare(b.Tipo));
+    const resumenDep = agrupar(filas, f => f.departamento, f => ({ Departamento: f.departamento }))
+      .sort((a, b) => gerencia ? b['Valor a costo'] - a['Valor a costo'] : b.Registros - a.Registros);
+    const total = filas.reduce((a, f) => a + f.valor, 0);
+
+    const nombreFiltro = [
+      gerencia ? (fSuc ? sucNombre[fSuc] : 'Todas las sucursales') : (sucNombre[fSuc] ?? ''),
+      fCat || 'Merma y Consumo',
+      fTipo ? (tipoPor[fTipo]?.nombre ?? '') : 'todos los tipos'
+    ].join(' · ');
+
+    const hojas = [{
+      nombre: 'Detalle',
+      rows: filas.map(f => {
+        const base = { Fecha: f.fecha, Sucursal: f.sucursal, Categoría: f.categoria, Tipo: f.tipo, PLU: f.plu, Producto: f.producto, Departamento: f.departamento, Unidad: f.unidad, Cantidad: f.cantidad };
+        return gerencia ? { ...base, 'Costo unitario': f.costo_unitario, 'Valor a costo': f.valor } : base;
+      })
+    }];
+    if (gerencia) hojas.push({ nombre: 'Por sucursal', rows: resumenSuc });
+    hojas.push({ nombre: 'Por tipo', rows: quitarValor(resumenTipo, gerencia) });
+    hojas.push({ nombre: 'Por departamento', rows: quitarValor(resumenDep, gerencia) });
+    ultimoReporte = { desde, hasta, hojas };
+
+    $('r-resultado').innerHTML = `
+      <section class="caja ancho2">
+        <div class="caja-tit"><h2>Reporte del ${esc(desde)} al ${esc(hasta)}</h2></div>
+        <p class="nota">${esc(nombreFiltro)} · ${filas.length} registros${gerencia ? ` · valor total a costo <b>${pesos(total)}</b>` : ''}</p>
+        ${gerencia ? `<h3 style="margin:14px 0 6px">Por sucursal y categoría</h3><div class="tabla-caja">${tablaHTML(resumenSuc)}</div>` : ''}
+        <h3 style="margin:14px 0 6px">Por categoría y tipo</h3>
+        <div class="tabla-caja">${tablaHTML(quitarValor(resumenTipo, gerencia))}</div>
+        <h3 style="margin:14px 0 6px">Por departamento</h3>
+        <div class="tabla-caja">${tablaHTML(quitarValor(resumenDep, gerencia))}</div>
+        <p class="nota" style="margin-top:12px">El detalle completo por registro sale en el Excel.</p>
+      </section>`;
+  } catch (err) {
+    $('r-resultado').innerHTML = '<p class="error">No se pudo generar el reporte. Intenta de nuevo.</p>';
+  }
+}
+
+async function exportarExcel() {
+  if (!ultimoReporte) { mostrarMensaje('Primero genera el reporte.', true); return; }
+  const mod = await import('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/+esm');
+  const XLSX = mod.default ?? mod;
+  const wb = XLSX.utils.book_new();
+  for (const h of ultimoReporte.hojas) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(h.rows), h.nombre);
+  XLSX.writeFile(wb, `mermas_${ultimoReporte.desde}_a_${ultimoReporte.hasta}.xlsx`);
+}
+
+function exportarPDF() {
+  if (!ultimoReporte) { mostrarMensaje('Primero genera el reporte.', true); return; }
+  window.print();
+}
+
+$('ir-reportes').addEventListener('click', async e => {
+  e.preventDefault();
+  cerrarMenuMovil();
+  mostrarVista('reportes');
+  $('titulo').textContent = 'Reportes';
+  $('subtitulo').textContent = esGerencia()
+    ? 'Mermas y consumos consolidados, con exportación a Excel y PDF.'
+    : 'Registros de tu sucursal, con exportación a Excel y PDF.';
+  try { await iniciarReportes(); } catch (err) { $('r-resultado').innerHTML = '<p class="error">No se pudieron cargar los reportes.</p>'; }
+});
+$('ir-ayuda').addEventListener('click', e => {
+  e.preventDefault();
+  cerrarMenuMovil();
+  mostrarVista('ayuda');
+  $('titulo').textContent = 'Ayuda';
+  $('subtitulo').textContent = 'Cómo usar la app de mermas, según tu perfil.';
+  window.scrollTo(0, 0);
+});
+$('r-generar').addEventListener('click', generarReporte);
+$('r-excel').addEventListener('click', exportarExcel);
+$('r-pdf').addEventListener('click', exportarPDF);
+
+async function salir() {
+  await sb.auth.signOut();
+  location.reload();
+}
+
+// Navegación del menú (la sucursal solo tiene una vista; estos enlaces llevan a sus cajas).
+$('ir-registro').addEventListener('click', e => { e.preventDefault(); cerrarMenuMovil(); mostrarVista('sucursal'); $('titulo').textContent = tituloSucursal; $('caja-buscar').scrollIntoView({ behavior: 'smooth' }); });
+$('ir-hoy').addEventListener('click', e => { e.preventDefault(); cerrarMenuMovil(); mostrarVista('sucursal'); $('titulo').textContent = tituloSucursal; $('caja-hoy').scrollIntoView({ behavior: 'smooth' }); });
+$('ir-tablero').addEventListener('click', e => { e.preventDefault(); cerrarMenuMovil(); mostrarVista('gerencia'); $('titulo').textContent = 'Tablero'; cargarTablero(); });
+$('abrir-menu').addEventListener('click', () => $('menu').classList.toggle('abierto'));
+$('g-mes').addEventListener('change', () => cargarTablero());
+
+$('form-login').addEventListener('submit', entrar);
+$('form-buscar').addEventListener('submit', buscar);
+$('escanear').addEventListener('click', abrirEscaner);
+$('cerrar-escaner').addEventListener('click', cerrarEscaner);
+$('registrar-form').addEventListener('submit', registrar);
+$('cancelar').addEventListener('click', cerrarRegistro);
+$('salir').addEventListener('click', salir);
+
+cargarPerfil();
+</script>
+</body>
+</html>
