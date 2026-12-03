@@ -127,6 +127,11 @@
           <p class="nota">Mermas y consumos valorados a costo. Solo lectura.</p>
           <div class="tabla-caja" id="g-tabla"></div>
         </section>
+        <section class="caja ancho2">
+          <div class="caja-tit"><h2>Por tipo de registro</h2></div>
+          <p class="nota">Todos los tipos, valorados a costo.</p>
+          <div class="tabla-caja" id="g-tipos"></div>
+        </section>
       </div>
     </div>
   </main>
@@ -378,12 +383,13 @@ async function iniciarGerencia() {
 async function cargarTablero() {
   const [{ data: suc }, { data: tipos }, { data: regs, error }] = await Promise.all([
     sb.from('mer_sucursales').select('id, nombre').order('id'),
-    sb.from('mer_tipos').select('id, es_merma'),
+    sb.from('mer_tipos').select('id, nombre').order('nombre'),
     sb.rpc('mer_registros_costos')
   ]);
   if (error) { $('g-tabla').innerHTML = '<p class="error">No se pudo cargar el tablero.</p>'; return; }
 
-  const mermaIds = new Set((tipos ?? []).filter(t => t.es_merma).map(t => t.id));
+  const porTipo = {};
+  for (const t of tipos ?? []) porTipo[t.id] = { nombre: t.nombre, actual: 0, base: 0 };
 
   // Día de hoy en Chile y período comparable.
   const [y, m, d] = fmtDiaChile.format(new Date()).split('-').map(Number);
@@ -400,7 +406,6 @@ async function cargarTablero() {
   const total = { actual: 0, base: 0 };
 
   for (const r of regs ?? []) {
-    if (!mermaIds.has(r.tipo_id)) continue;
     const dia = fmtDiaChile.format(new Date(r.creado_en)); // YYYY-MM-DD en Chile
     const mes = dia.slice(0, 7);
     const diaNum = Number(dia.slice(8, 10));
@@ -408,9 +413,11 @@ async function cargarTablero() {
     if (mes === mesActual && diaNum <= d) {
       if (acum[r.sucursal_id]) acum[r.sucursal_id].actual += valor;
       total.actual += valor;
+      if (porTipo[r.tipo_id]) porTipo[r.tipo_id].actual += valor;
     } else if (mes === mesPrev && diaNum <= diaBase) {
       if (acum[r.sucursal_id]) acum[r.sucursal_id].base += valor;
       total.base += valor;
+      if (porTipo[r.tipo_id]) porTipo[r.tipo_id].base += valor;
     }
   }
 
@@ -436,6 +443,17 @@ async function cargarTablero() {
     <thead><tr><th>Sucursal</th><th class="num">Mes actual</th><th class="num">Mes anterior</th><th class="num">Variación</th><th>Semáforo</th></tr></thead>
     <tbody>${filas}</tbody>
     <tfoot><tr><td>Total</td><td class="num">${pesos(total.actual)}</td><td class="num">${pesos(total.base)}</td><td class="num">${total.base ? ((total.actual - total.base) / total.base * 100).toFixed(1).replace('.', ',') + '%' : '—'}</td><td><span class="est ${sem.cls}">${sem.txt}</span></td></tr></tfoot>
+  </table>`;
+
+  const filasTipo = Object.values(porTipo).map(t => `<tr>
+      <td class="fuerte" data-t="Tipo">${esc(t.nombre)}</td>
+      <td class="num" data-t="Mes actual">${pesos(t.actual)}</td>
+      <td class="num" data-t="Mes anterior">${pesos(t.base)}</td>
+      <td class="num" data-t="Variación">${t.base ? ((t.actual - t.base) / t.base * 100).toFixed(1).replace('.', ',') + '%' : '—'}</td>
+    </tr>`).join('');
+  $('g-tipos').innerHTML = `<table class="tarjetas-movil">
+    <thead><tr><th>Tipo</th><th class="num">Mes actual</th><th class="num">Mes anterior</th><th class="num">Variación</th></tr></thead>
+    <tbody>${filasTipo}</tbody>
   </table>`;
 }
 
