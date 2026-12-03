@@ -10,7 +10,16 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../estilos.css?v=2026.12.02.11">
-<style>[hidden] { display: none !important; }</style>
+<style>
+[hidden] { display: none !important; }
+@media print {
+  .menu, .barra-movil, .cabecera, .no-imprimir, .yo, #vista-gerencia, #vista-sucursal, #mensaje { display: none !important; }
+  .principal { padding: 0 !important; }
+  #r-resultado { display: block !important; }
+  .caja { box-shadow: none !important; border: none !important; }
+  table { font-size: 11px; }
+}
+</style>
 </head>
 <body>
 
@@ -44,6 +53,7 @@
     <a href="#" id="ir-hoy">Registros de hoy</a>
     <div class="grupo" id="grupo-admin" hidden>GESTIÓN</div>
     <a href="#" id="ir-tablero" hidden>Tablero</a>
+    <a href="#" id="ir-reportes" hidden>Reportes</a>
 
     <div class="yo">
       <b id="quien"></b>
@@ -139,6 +149,26 @@
         </section>
       </div>
     </div>
+
+    <!-- Vista reportes (admin y gerente) -->
+    <div id="vista-reportes" hidden>
+      <section class="caja ancho2 no-imprimir">
+        <div class="caja-tit"><h2>Filtros del reporte</h2></div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px">
+          <label class="campo">Desde<input id="r-desde" type="date"></label>
+          <label class="campo">Hasta<input id="r-hasta" type="date"></label>
+          <label class="campo">Sucursal<select id="r-suc"></select></label>
+          <label class="campo">Categoría<select id="r-cat"><option value="">Todas</option><option value="Merma">Merma</option><option value="Consumo">Consumo</option></select></label>
+          <label class="campo">Tipo<select id="r-tipo"></select></label>
+        </div>
+        <div class="botones" style="margin-top:12px">
+          <button class="btn pri" id="r-generar" type="button">Generar</button>
+          <button class="btn" id="r-excel" type="button">Descargar Excel</button>
+          <button class="btn" id="r-pdf" type="button">Guardar PDF / Imprimir</button>
+        </div>
+      </section>
+      <div id="r-resultado"></div>
+    </div>
   </main>
 </div>
 
@@ -174,6 +204,7 @@ function mostrarVista(vista) {
   $('app').hidden = vista === 'login';
   $('vista-sucursal').hidden = vista !== 'sucursal';
   $('vista-gerencia').hidden = vista !== 'gerencia';
+  $('vista-reportes').hidden = vista !== 'reportes';
 }
 
 function cerrarMenuMovil() { $('menu').classList.remove('abierto'); }
@@ -403,7 +434,22 @@ async function iniciarGerencia() {
   $('subtitulo').textContent = 'Mermas y consumos del mes, valorados a costo.';
   $('grupo-admin').hidden = false;
   $('ir-tablero').hidden = false;
+  $('ir-reportes').hidden = false;
+  $('ir-registro').hidden = true;
+  $('ir-hoy').hidden = true;
   await cargarTablero();
+}
+
+// Supabase entrega máximo 1.000 filas por consulta: se pide por páginas hasta traer todo.
+async function cargarRegistrosCompletos() {
+  const todos = [];
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await sb.rpc('mer_registros_costos').range(desde, desde + 999);
+    if (error) return { data: null, error };
+    todos.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
+  return { data: todos, error: null };
 }
 
 async function cargarTablero() {
@@ -411,7 +457,7 @@ async function cargarTablero() {
     const [{ data: suc }, { data: tipos }, { data: regs, error }] = await Promise.all([
       sb.from('mer_sucursales').select('id, nombre').order('id'),
       sb.from('mer_tipos').select('id, nombre, categoria').order('categoria').order('nombre'),
-      sb.rpc('mer_registros_costos')
+      cargarRegistrosCompletos()
     ]);
     if (error) { $('g-tabla').innerHTML = '<p class="error">No se pudo cargar el tablero.</p>'; return; }
     datosTablero = { suc: suc ?? [], tipos: tipos ?? [], regs: regs ?? [] };
@@ -509,6 +555,172 @@ async function cargarTablero() {
     <tbody>${filasTipo}</tbody>
   </table>`;
 }
+
+// ---------- Reportes consolidados (admin y gerente): filtros, Excel y PDF
+let productosMapa = null;
+let ultimoReporte = null;
+let filtrosListos = false;
+
+async function cargarProductos() {
+  if (productosMapa) return productosMapa;
+  const mapa = {};
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await sb.from('mer_productos')
+      .select('id, plu, descripcion, unidad, departamento')
+      .order('id')
+      .range(desde, desde + 999);
+    if (error) throw error;
+    for (const p of data ?? []) mapa[p.id] = p;
+    if (!data || data.length < 1000) break;
+  }
+  productosMapa = mapa;
+  return mapa;
+}
+
+async function iniciarReportes() {
+  if (!datosTablero) await cargarTablero();
+  if (!filtrosListos) {
+    const { suc, tipos } = datosTablero;
+    $('r-suc').innerHTML = '<option value="">Todas</option>' + suc.map(s => `<option value="${s.id}">${esc(s.nombre)}</option>`).join('');
+    $('r-tipo').innerHTML = '<option value="">Todos</option>' + tipos.map(t => `<option value="${t.id}">${esc(t.categoria)}: ${esc(t.nombre)}</option>`).join('');
+    const hoyTxt = fmtDiaChile.format(new Date());
+    $('r-desde').value = hoyTxt.slice(0, 8) + '01';
+    $('r-hasta').value = hoyTxt;
+    filtrosListos = true;
+  }
+  await cargarProductos();
+}
+
+async function generarReporte() {
+  const desde = $('r-desde').value;
+  const hasta = $('r-hasta').value;
+  if (!desde || !hasta || desde > hasta) {
+    $('r-resultado').innerHTML = '<p class="error">Revisa el rango de fechas: "Desde" no puede ser posterior a "Hasta".</p>';
+    return;
+  }
+  $('r-resultado').innerHTML = '<p class="nota">Generando reporte…</p>';
+  try {
+    const prods = await cargarProductos();
+    const { suc, tipos, regs } = datosTablero;
+    const sucNombre = Object.fromEntries(suc.map(s => [s.id, s.nombre]));
+    const tipoPor = Object.fromEntries(tipos.map(t => [t.id, t]));
+    const fSuc = $('r-suc').value;
+    const fCat = $('r-cat').value;
+    const fTipo = $('r-tipo').value;
+
+    const filas = [];
+    for (const r of regs) {
+      const dia = fmtDiaChile.format(new Date(r.creado_en)); // YYYY-MM-DD en Chile
+      if (dia < desde || dia > hasta) continue;
+      if (fSuc && String(r.sucursal_id) !== fSuc) continue;
+      if (fTipo && String(r.tipo_id) !== fTipo) continue;
+      const t = tipoPor[r.tipo_id] ?? {};
+      if (fCat && t.categoria !== fCat) continue;
+      const p = prods[r.producto_id] ?? {};
+      filas.push({
+        fecha: dia,
+        sucursal: sucNombre[r.sucursal_id] ?? '',
+        categoria: t.categoria ?? '',
+        tipo: t.nombre ?? '',
+        plu: p.plu ?? '',
+        producto: p.descripcion ?? '',
+        departamento: p.departamento || 'Sin departamento',
+        unidad: p.unidad ?? '',
+        cantidad: Number(r.cantidad) || 0,
+        costo_unitario: Number(r.costo_unitario) || 0,
+        valor: Number(r.valor_costo) || 0
+      });
+    }
+
+    // Resumen por sucursal y categoría
+    const bySuc = {};
+    for (const f of filas) {
+      const k = f.sucursal + '|' + f.categoria;
+      (bySuc[k] ??= { Sucursal: f.sucursal, Categoría: f.categoria, Registros: 0, 'Valor a costo': 0 });
+      bySuc[k].Registros++;
+      bySuc[k]['Valor a costo'] += f.valor;
+    }
+    const resumenSuc = Object.values(bySuc).sort((a, b) => a.Sucursal.localeCompare(b.Sucursal) || a.Categoría.localeCompare(b.Categoría));
+
+    // Resumen por departamento
+    const byDep = {};
+    for (const f of filas) {
+      (byDep[f.departamento] ??= { Departamento: f.departamento, Registros: 0, 'Valor a costo': 0 });
+      byDep[f.departamento].Registros++;
+      byDep[f.departamento]['Valor a costo'] += f.valor;
+    }
+    const resumenDep = Object.values(byDep).sort((a, b) => b['Valor a costo'] - a['Valor a costo']);
+
+    const total = filas.reduce((a, f) => a + f.valor, 0);
+    const nombreFiltro = [
+      fSuc ? sucNombre[fSuc] : 'Todas las sucursales',
+      fCat || 'Merma y Consumo',
+      fTipo ? (tipoPor[fTipo]?.nombre ?? '') : 'todos los tipos'
+    ].join(' · ');
+
+    ultimoReporte = { desde, hasta, filas, resumenSuc, resumenDep };
+
+    const filasSuc = resumenSuc.map(r => `<tr>
+      <td class="fuerte">${esc(r.Sucursal)}</td><td>${esc(r.Categoría)}</td>
+      <td class="num">${r.Registros}</td><td class="num">${pesos(r['Valor a costo'])}</td></tr>`).join('');
+    const filasDep = resumenDep.map(r => `<tr>
+      <td>${esc(r.Departamento)}</td><td class="num">${r.Registros}</td>
+      <td class="num">${pesos(r['Valor a costo'])}</td></tr>`).join('');
+
+    $('r-resultado').innerHTML = `
+      <section class="caja ancho2">
+        <div class="caja-tit"><h2>Reporte del ${esc(desde)} al ${esc(hasta)}</h2></div>
+        <p class="nota">${esc(nombreFiltro)} · ${filas.length} registros · valor total a costo <b>${pesos(total)}</b></p>
+        <h3 style="margin:14px 0 6px">Por sucursal y categoría</h3>
+        <div class="tabla-caja"><table class="tarjetas-movil">
+          <thead><tr><th>Sucursal</th><th>Categoría</th><th class="num">Registros</th><th class="num">Valor a costo</th></tr></thead>
+          <tbody>${filasSuc || '<tr><td colspan="4">Sin registros en este rango.</td></tr>'}</tbody>
+        </table></div>
+        <h3 style="margin:14px 0 6px">Por departamento</h3>
+        <div class="tabla-caja"><table class="tarjetas-movil">
+          <thead><tr><th>Departamento</th><th class="num">Registros</th><th class="num">Valor a costo</th></tr></thead>
+          <tbody>${filasDep || '<tr><td colspan="3">Sin registros en este rango.</td></tr>'}</tbody>
+        </table></div>
+        <p class="nota" style="margin-top:12px">El detalle completo por registro sale en el Excel.</p>
+      </section>`;
+  } catch (err) {
+    $('r-resultado').innerHTML = '<p class="error">No se pudo generar el reporte. Intenta de nuevo.</p>';
+  }
+}
+
+async function exportarExcel() {
+  if (!ultimoReporte) { mostrarMensaje('Primero genera el reporte.', true); return; }
+  const mod = await import('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/+esm');
+  const XLSX = mod.default ?? mod;
+  const { desde, hasta, filas, resumenSuc, resumenDep } = ultimoReporte;
+  const wb = XLSX.utils.book_new();
+  const detalle = filas.map(f => ({
+    Fecha: f.fecha, Sucursal: f.sucursal, Categoría: f.categoria, Tipo: f.tipo,
+    PLU: f.plu, Producto: f.producto, Departamento: f.departamento, Unidad: f.unidad,
+    Cantidad: f.cantidad, 'Costo unitario': f.costo_unitario, 'Valor a costo': f.valor
+  }));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(detalle), 'Detalle');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(resumenSuc), 'Por sucursal');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(resumenDep), 'Por departamento');
+  XLSX.writeFile(wb, `mermas_${desde}_a_${hasta}.xlsx`);
+}
+
+function exportarPDF() {
+  if (!ultimoReporte) { mostrarMensaje('Primero genera el reporte.', true); return; }
+  window.print();
+}
+
+$('ir-reportes').addEventListener('click', async e => {
+  e.preventDefault();
+  cerrarMenuMovil();
+  mostrarVista('reportes');
+  $('titulo').textContent = 'Reportes';
+  $('subtitulo').textContent = 'Mermas y consumos consolidados, con exportación a Excel y PDF.';
+  await iniciarReportes();
+});
+$('r-generar').addEventListener('click', generarReporte);
+$('r-excel').addEventListener('click', exportarExcel);
+$('r-pdf').addEventListener('click', exportarPDF);
 
 async function salir() {
   await sb.auth.signOut();
