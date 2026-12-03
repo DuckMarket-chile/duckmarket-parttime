@@ -19,6 +19,9 @@
   .caja { box-shadow: none !important; border: none !important; }
   table { font-size: 11px; }
 }
+.ayuda h3 { margin: 16px 0 6px; font-size: 16px; }
+.ayuda ol, .ayuda ul { padding-left: 20px; line-height: 1.6; }
+.ayuda p { line-height: 1.6; margin: 6px 0; }
 </style>
 </head>
 <body>
@@ -51,6 +54,7 @@
     <div class="grupo">MERMAS</div>
     <a href="#" id="ir-registro" class="activo">Registrar merma o consumo</a>
     <a href="#" id="ir-hoy">Registros de hoy</a>
+    <a href="#" id="ir-ayuda">Ayuda</a>
     <div class="grupo" id="grupo-admin" hidden>GESTIÓN</div>
     <a href="#" id="ir-tablero" hidden>Tablero</a>
     <a href="#" id="ir-reportes" hidden>Reportes</a>
@@ -174,6 +178,86 @@
       </section>
       <div id="r-resultado"></div>
     </div>
+    <!-- Vista ayuda (todos los perfiles) -->
+    <div id="vista-ayuda" hidden>
+      <div class="ayuda">
+      <section class="caja ancho2">
+        <div class="caja-tit"><h2>Antes de empezar</h2></div>
+        <p>Esta ayuda explica cómo usar la app de mermas. Busca la sección que corresponde a tu perfil:</p>
+        <ul>
+          <li><b>Sucursal:</b> registrar mermas y consumos, revisar el día y ver los reportes de tu sucursal.</li>
+          <li><b>Administrador y gerencia:</b> tablero, alertas, reportes consolidados y exportación.</li>
+        </ul>
+        <p class="nota">Para ingresar, escribe tu usuario y tu clave y pulsa <b>Entrar</b>. Si no puedes ingresar o olvidaste tu clave, pide ayuda al administrador.</p>
+      </section>
+
+      <section class="caja ancho2">
+        <div class="caja-tit"><h2>Para sucursales</h2></div>
+        <h3>Registrar una merma o consumo</h3>
+        <ol>
+          <li>En el menú pulsa <b>Registrar merma o consumo</b>.</li>
+          <li>En <b>Buscar producto</b> escribe el PLU, el código de barras (EAN) o parte del nombre, y pulsa <b>Buscar</b>.</li>
+          <li>Elige el producto de la lista. Revisa que el PLU, el EAN, la unidad y el departamento sean los correctos.</li>
+          <li>Elige el <b>tipo</b>. Las categorías son <b>Merma</b> (vencido, dañado, robo / faltante) y <b>Consumo</b> (consumo interno).</li>
+          <li>Escribe la <b>cantidad</b>. Si el producto se mide en unidades (UN), escribe números enteros. Si se mide en kilos (KG), puedes usar dos decimales.</li>
+          <li>Si ayuda, escribe un <b>motivo</b>. Es opcional.</li>
+          <li>Pulsa <b>Registrar</b>. Aparece el aviso "Registro guardado".</li>
+        </ol>
+        <p class="nota">Para cancelar un registro en curso, pulsa <b>Cancelar</b>. Los registros no se editan desde la app: si te equivocas, avisa al administrador.</p>
+
+        <h3>Revisar los registros del día</h3>
+        <p>En la parte superior aparecen dos tarjetas: el total de <b>Registros de hoy</b> y la hora del <b>Último registro</b>. Más abajo, la lista <b>Registros de hoy</b> muestra cada registro con su hora, producto, tipo y cantidad.</p>
+
+        <h3>Ver los reportes de tu sucursal</h3>
+        <ol>
+          <li>En el menú pulsa <b>Reportes</b>.</li>
+          <li>Revisa <b>Desde</b> y <b>Hasta</b>. Por defecto aparece desde el primer día del mes hasta hoy.</li>
+          <li>Si quieres, filtra por <b>Categoría</b> o por <b>Tipo</b>.</li>
+          <li>Pulsa <b>Generar</b> para ver el resumen por categoría y tipo, y por departamento.</li>
+          <li>Para llevártelo, pulsa <b>Descargar Excel</b> o <b>Guardar PDF / Imprimir</b>. En la ventana de impresión elige "Guardar como PDF".</li>
+        </ol>
+        <p class="nota">En los reportes de tu sucursal solo aparecen tus registros. No se muestran valores de costo.</p>
+      </section>
+
+      <section class="caja ancho2">
+        <div class="caja-tit"><h2>Para administrador y gerencia</h2></div>
+        <h3>Tablero</h3>
+        <ul>
+          <li><b>Mes:</b> elige el mes en el selector. Por defecto aparece el mes actual.</li>
+          <li><b>Gasto del período:</b> valor a costo de las mermas y consumos del período. <b>Período de comparación:</b> el mismo tramo del mes anterior. Si eliges un mes cerrado, se compara el mes completo con el mes anterior.</li>
+          <li><b>Variación y semáforo:</b> <b>verde</b> hasta +5%, <b>amarillo</b> hasta +15%, <b>rojo</b> sobre +15%. "Sin base" significa que no hay datos en el período de comparación.</li>
+          <li><b>Tablero por sucursal:</b> compara cada sucursal y muestra el total.</li>
+          <li><b>Por categoría y tipo:</b> subtotales de Merma y Consumo, con el detalle por tipo.</li>
+          <li><b>Alertas de merma:</b> productos cuya merma del mes duplica el promedio de los 3 meses anteriores, con un mínimo de $50.000. Un producto sin merma en esos meses no aparece como alerta.</li>
+        </ul>
+
+        <h3>Reportes</h3>
+        <ol>
+          <li>En el menú pulsa <b>Reportes</b>.</li>
+          <li>Define <b>Desde</b>, <b>Hasta</b>, <b>Sucursal</b>, <b>Categoría</b> y <b>Tipo</b>, y pulsa <b>Generar</b>.</li>
+          <li>Revisa el resumen por sucursal y categoría, por categoría y tipo, y por departamento.</li>
+          <li>Descarga el <b>Excel</b> o pulsa <b>Guardar PDF / Imprimir</b>.</li>
+        </ol>
+        <p>El Excel incluye estas hojas: <b>Detalle</b> (un registro por fila), <b>Por sucursal</b>, <b>Por tipo</b> y <b>Por departamento</b>. Los reportes muestran valores a costo.</p>
+
+        <h3>Qué no hace la app</h3>
+        <ul>
+          <li>Administración y gerencia no registran mermas. El menú de registro es solo para sucursales.</li>
+          <li>Las altas de usuarios, los cambios de clave y los cambios de sucursal se hacen fuera de la app, con el administrador técnico.</li>
+        </ul>
+      </section>
+
+      <section class="caja ancho2">
+        <div class="caja-tit"><h2>Preguntas frecuentes</h2></div>
+        <ul>
+          <li><b>No encuentro un producto.</b> Prueba con el PLU o con el código de barras. Si sigue sin aparecer, avisa al administrador.</li>
+          <li><b>El tablero muestra $0.</b> Revisa el mes seleccionado. El mes actual solo cuenta los días transcurridos.</li>
+          <li><b>Me equivoqué en un registro.</b> Avisa al administrador. Los registros no se editan desde la app.</li>
+          <li><b>Olvidé mi clave.</b> Pide el cambio al administrador.</li>
+        </ul>
+      </section>
+      </div>
+    </div>
   </main>
 </div>
 
@@ -211,6 +295,7 @@ function mostrarVista(vista) {
   $('vista-sucursal').hidden = vista !== 'sucursal';
   $('vista-gerencia').hidden = vista !== 'gerencia';
   $('vista-reportes').hidden = vista !== 'reportes';
+  $('vista-ayuda').hidden = vista !== 'ayuda';
 }
 
 function cerrarMenuMovil() { $('menu').classList.remove('abierto'); }
@@ -807,6 +892,14 @@ $('ir-reportes').addEventListener('click', async e => {
     ? 'Mermas y consumos consolidados, con exportación a Excel y PDF.'
     : 'Registros de tu sucursal, con exportación a Excel y PDF.';
   try { await iniciarReportes(); } catch (err) { $('r-resultado').innerHTML = '<p class="error">No se pudieron cargar los reportes.</p>'; }
+});
+$('ir-ayuda').addEventListener('click', e => {
+  e.preventDefault();
+  cerrarMenuMovil();
+  mostrarVista('ayuda');
+  $('titulo').textContent = 'Ayuda';
+  $('subtitulo').textContent = 'Cómo usar la app de mermas, según tu perfil.';
+  window.scrollTo(0, 0);
 });
 $('r-generar').addEventListener('click', generarReporte);
 $('r-excel').addEventListener('click', exportarExcel);
