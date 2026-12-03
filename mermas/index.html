@@ -149,7 +149,7 @@
         </section>
         <section class="caja ancho2">
           <div class="caja-tit"><h2>Alertas de merma</h2></div>
-          <p class="nota">Productos cuya merma del mes duplica el promedio de los 3 meses anteriores (mínimo $50.000).</p>
+          <p class="nota">Productos con merma en los 3 meses anteriores cuyo monto del mes duplica ese promedio (mínimo $50.000).</p>
           <div class="tabla-caja" id="g-alertas"></div>
         </section>
       </div>
@@ -588,7 +588,7 @@ async function renderAlertas(mes, suc, tipos, regs) {
   }
   const alertas = Object.values(acum)
     .map(a => ({ ...a, promedio: a.previo / 3 }))
-    .filter(a => a.actual >= 50000 && a.actual >= 2 * a.promedio)
+    .filter(a => a.promedio > 0 && a.actual >= 50000 && a.actual >= 2 * a.promedio)
     .sort((a, b) => b.actual - a.actual)
     .slice(0, 15);
   $('g-alertas').innerHTML = alertas.length
