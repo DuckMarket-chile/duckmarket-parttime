@@ -189,6 +189,7 @@ let perfil = null;
 let productoElegido = null;
 let avisoTimer = null;
 let datosTablero = null;
+let tituloSucursal = 'Mermas';
 
 function mostrarMensaje(texto, malo = false) {
   const m = $('mensaje');
@@ -254,7 +255,10 @@ async function iniciarSucursal() {
     sb.from('mer_sucursales').select('nombre').eq('id', perfil.sucursal_id).single(),
     sb.from('mer_tipos').select('id, nombre, categoria').order('categoria').order('nombre')
   ]);
-  $('titulo').textContent = `Sucursal ${suc?.nombre ?? ''}`;
+  tituloSucursal = `Sucursal ${suc?.nombre ?? ''}`;
+  $('titulo').textContent = tituloSucursal;
+  $('grupo-admin').hidden = false;
+  $('ir-reportes').hidden = false;
   $('subtitulo').textContent = 'Registra mermas y consumos del día.';
   $('tipo').innerHTML = (tipos ?? []).map(t => `<option value="${t.id}">${esc(t.categoria)}: ${esc(t.nombre)}</option>`).join('');
   await cargarHoy();
@@ -556,10 +560,13 @@ async function cargarTablero() {
   </table>`;
 }
 
-// ---------- Reportes consolidados (admin y gerente): filtros, Excel y PDF
+// ---------- Reportes: admin y gerente ven valores a costo; cada sucursal ve solo sus registros, sin costos
 let productosMapa = null;
 let ultimoReporte = null;
+let basesReporte = null;
 let filtrosListos = false;
+
+const esGerencia = () => perfil?.rol !== 'sucursal';
 
 async function cargarProductos() {
   if (productosMapa) return productosMapa;
@@ -577,18 +584,77 @@ async function cargarProductos() {
   return mapa;
 }
 
+// Solo registros de la sucursal del usuario, sin columnas de costo.
+async function cargarRegistrosSucursal() {
+  const todos = [];
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await sb.from('mer_registros')
+      .select('id, sucursal_id, producto_id, tipo_id, cantidad, creado_en')
+      .eq('sucursal_id', perfil.sucursal_id)
+      .order('id')
+      .range(desde, desde + 999);
+    if (error) throw error;
+    todos.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
+  return todos;
+}
+
+async function cargarBasesReporte() {
+  if (basesReporte) return basesReporte;
+  if (esGerencia()) {
+    if (!datosTablero) await cargarTablero();
+    if (!datosTablero) throw new Error('Sin datos del tablero');
+    basesReporte = { suc: datosTablero.suc, tipos: datosTablero.tipos, regs: datosTablero.regs };
+  } else {
+    const [{ data: suc }, { data: tipos }, regs] = await Promise.all([
+      sb.from('mer_sucursales').select('id, nombre').eq('id', perfil.sucursal_id),
+      sb.from('mer_tipos').select('id, nombre, categoria').order('categoria').order('nombre'),
+      cargarRegistrosSucursal()
+    ]);
+    basesReporte = { suc: suc ?? [], tipos: tipos ?? [], regs };
+  }
+  return basesReporte;
+}
+
 async function iniciarReportes() {
-  if (!datosTablero) await cargarTablero();
+  const { suc, tipos } = await cargarBasesReporte();
   if (!filtrosListos) {
-    const { suc, tipos } = datosTablero;
-    $('r-suc').innerHTML = '<option value="">Todas</option>' + suc.map(s => `<option value="${s.id}">${esc(s.nombre)}</option>`).join('');
-    $('r-tipo').innerHTML = '<option value="">Todos</option>' + tipos.map(t => `<option value="${t.id}">${esc(t.categoria)}: ${esc(t.nombre)}</option>`).join('');
     const hoyTxt = fmtDiaChile.format(new Date());
+    $('r-suc').innerHTML = (esGerencia() ? '<option value="">Todas</option>' : '') +
+      suc.map(s => `<option value="${s.id}">${esc(s.nombre)}</option>`).join('');
+    $('r-suc').parentElement.hidden = !esGerencia();
+    $('r-tipo').innerHTML = '<option value="">Todos</option>' +
+      tipos.map(t => `<option value="${t.id}">${esc(t.categoria)}: ${esc(t.nombre)}</option>`).join('');
     $('r-desde').value = hoyTxt.slice(0, 8) + '01';
     $('r-hasta').value = hoyTxt;
     filtrosListos = true;
   }
   await cargarProductos();
+}
+
+function agrupar(filas, claveFn, datosFn) {
+  const m = {};
+  for (const f of filas) {
+    const k = claveFn(f);
+    m[k] ??= { ...datosFn(f), Registros: 0, 'Valor a costo': 0 };
+    m[k].Registros++;
+    m[k]['Valor a costo'] += f.valor;
+  }
+  return Object.values(m);
+}
+
+const quitarValor = (rows, gerencia) => gerencia ? rows : rows.map(({ 'Valor a costo': _v, ...resto }) => resto);
+
+function tablaHTML(rows) {
+  if (!rows.length) return '<p class="vacio">Sin registros en este rango.</p>';
+  const cols = Object.keys(rows[0]);
+  const esNum = c => c === 'Registros' || c.startsWith('Valor');
+  const celda = (r, c) => c.startsWith('Valor') ? pesos(r[c]) : esc(r[c]);
+  return `<table class="tarjetas-movil">
+    <thead><tr>${cols.map(c => `<th class="${esNum(c) ? 'num' : ''}">${esc(c)}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(r => `<tr>${cols.map(c => `<td class="${esNum(c) ? 'num' : ''}" data-t="${esc(c)}">${celda(r, c)}</td>`).join('')}</tr>`).join('')}</tbody>
+  </table>`;
 }
 
 async function generarReporte() {
@@ -600,17 +666,18 @@ async function generarReporte() {
   }
   $('r-resultado').innerHTML = '<p class="nota">Generando reporte…</p>';
   try {
-    const prods = await cargarProductos();
-    const { suc, tipos, regs } = datosTablero;
+    const [prods, { suc, tipos, regs }] = await Promise.all([cargarProductos(), cargarBasesReporte()]);
+    const gerencia = esGerencia();
     const sucNombre = Object.fromEntries(suc.map(s => [s.id, s.nombre]));
     const tipoPor = Object.fromEntries(tipos.map(t => [t.id, t]));
-    const fSuc = $('r-suc').value;
+    // Una sucursal siempre queda limitada a la suya, aunque cambie el filtro.
+    const fSuc = gerencia ? $('r-suc').value : String(perfil.sucursal_id);
     const fCat = $('r-cat').value;
     const fTipo = $('r-tipo').value;
 
     const filas = [];
     for (const r of regs) {
-      const dia = fmtDiaChile.format(new Date(r.creado_en)); // YYYY-MM-DD en Chile
+      const dia = fmtDiaChile.format(new Date(r.creado_en));
       if (dia < desde || dia > hasta) continue;
       if (fSuc && String(r.sucursal_id) !== fSuc) continue;
       if (fTipo && String(r.tipo_id) !== fTipo) continue;
@@ -627,60 +694,46 @@ async function generarReporte() {
         departamento: p.departamento || 'Sin departamento',
         unidad: p.unidad ?? '',
         cantidad: Number(r.cantidad) || 0,
-        costo_unitario: Number(r.costo_unitario) || 0,
-        valor: Number(r.valor_costo) || 0
+        costo_unitario: gerencia ? (Number(r.costo_unitario) || 0) : null,
+        valor: gerencia ? (Number(r.valor_costo) || 0) : 0
       });
     }
 
-    // Resumen por sucursal y categoría
-    const bySuc = {};
-    for (const f of filas) {
-      const k = f.sucursal + '|' + f.categoria;
-      (bySuc[k] ??= { Sucursal: f.sucursal, Categoría: f.categoria, Registros: 0, 'Valor a costo': 0 });
-      bySuc[k].Registros++;
-      bySuc[k]['Valor a costo'] += f.valor;
-    }
-    const resumenSuc = Object.values(bySuc).sort((a, b) => a.Sucursal.localeCompare(b.Sucursal) || a.Categoría.localeCompare(b.Categoría));
-
-    // Resumen por departamento
-    const byDep = {};
-    for (const f of filas) {
-      (byDep[f.departamento] ??= { Departamento: f.departamento, Registros: 0, 'Valor a costo': 0 });
-      byDep[f.departamento].Registros++;
-      byDep[f.departamento]['Valor a costo'] += f.valor;
-    }
-    const resumenDep = Object.values(byDep).sort((a, b) => b['Valor a costo'] - a['Valor a costo']);
-
+    const resumenSuc = agrupar(filas, f => f.sucursal + '|' + f.categoria, f => ({ Sucursal: f.sucursal, Categoría: f.categoria }))
+      .sort((a, b) => a.Sucursal.localeCompare(b.Sucursal) || a.Categoría.localeCompare(b.Categoría));
+    const resumenTipo = agrupar(filas, f => f.categoria + '|' + f.tipo, f => ({ Categoría: f.categoria, Tipo: f.tipo }))
+      .sort((a, b) => a.Categoría.localeCompare(b.Categoría) || a.Tipo.localeCompare(b.Tipo));
+    const resumenDep = agrupar(filas, f => f.departamento, f => ({ Departamento: f.departamento }))
+      .sort((a, b) => gerencia ? b['Valor a costo'] - a['Valor a costo'] : b.Registros - a.Registros);
     const total = filas.reduce((a, f) => a + f.valor, 0);
+
     const nombreFiltro = [
-      fSuc ? sucNombre[fSuc] : 'Todas las sucursales',
+      gerencia ? (fSuc ? sucNombre[fSuc] : 'Todas las sucursales') : (sucNombre[fSuc] ?? ''),
       fCat || 'Merma y Consumo',
       fTipo ? (tipoPor[fTipo]?.nombre ?? '') : 'todos los tipos'
     ].join(' · ');
 
-    ultimoReporte = { desde, hasta, filas, resumenSuc, resumenDep };
-
-    const filasSuc = resumenSuc.map(r => `<tr>
-      <td class="fuerte">${esc(r.Sucursal)}</td><td>${esc(r.Categoría)}</td>
-      <td class="num">${r.Registros}</td><td class="num">${pesos(r['Valor a costo'])}</td></tr>`).join('');
-    const filasDep = resumenDep.map(r => `<tr>
-      <td>${esc(r.Departamento)}</td><td class="num">${r.Registros}</td>
-      <td class="num">${pesos(r['Valor a costo'])}</td></tr>`).join('');
+    const hojas = [{
+      nombre: 'Detalle',
+      rows: filas.map(f => {
+        const base = { Fecha: f.fecha, Sucursal: f.sucursal, Categoría: f.categoria, Tipo: f.tipo, PLU: f.plu, Producto: f.producto, Departamento: f.departamento, Unidad: f.unidad, Cantidad: f.cantidad };
+        return gerencia ? { ...base, 'Costo unitario': f.costo_unitario, 'Valor a costo': f.valor } : base;
+      })
+    }];
+    if (gerencia) hojas.push({ nombre: 'Por sucursal', rows: resumenSuc });
+    hojas.push({ nombre: 'Por tipo', rows: quitarValor(resumenTipo, gerencia) });
+    hojas.push({ nombre: 'Por departamento', rows: quitarValor(resumenDep, gerencia) });
+    ultimoReporte = { desde, hasta, hojas };
 
     $('r-resultado').innerHTML = `
       <section class="caja ancho2">
         <div class="caja-tit"><h2>Reporte del ${esc(desde)} al ${esc(hasta)}</h2></div>
-        <p class="nota">${esc(nombreFiltro)} · ${filas.length} registros · valor total a costo <b>${pesos(total)}</b></p>
-        <h3 style="margin:14px 0 6px">Por sucursal y categoría</h3>
-        <div class="tabla-caja"><table class="tarjetas-movil">
-          <thead><tr><th>Sucursal</th><th>Categoría</th><th class="num">Registros</th><th class="num">Valor a costo</th></tr></thead>
-          <tbody>${filasSuc || '<tr><td colspan="4">Sin registros en este rango.</td></tr>'}</tbody>
-        </table></div>
+        <p class="nota">${esc(nombreFiltro)} · ${filas.length} registros${gerencia ? ` · valor total a costo <b>${pesos(total)}</b>` : ''}</p>
+        ${gerencia ? `<h3 style="margin:14px 0 6px">Por sucursal y categoría</h3><div class="tabla-caja">${tablaHTML(resumenSuc)}</div>` : ''}
+        <h3 style="margin:14px 0 6px">Por categoría y tipo</h3>
+        <div class="tabla-caja">${tablaHTML(quitarValor(resumenTipo, gerencia))}</div>
         <h3 style="margin:14px 0 6px">Por departamento</h3>
-        <div class="tabla-caja"><table class="tarjetas-movil">
-          <thead><tr><th>Departamento</th><th class="num">Registros</th><th class="num">Valor a costo</th></tr></thead>
-          <tbody>${filasDep || '<tr><td colspan="3">Sin registros en este rango.</td></tr>'}</tbody>
-        </table></div>
+        <div class="tabla-caja">${tablaHTML(quitarValor(resumenDep, gerencia))}</div>
         <p class="nota" style="margin-top:12px">El detalle completo por registro sale en el Excel.</p>
       </section>`;
   } catch (err) {
@@ -692,17 +745,9 @@ async function exportarExcel() {
   if (!ultimoReporte) { mostrarMensaje('Primero genera el reporte.', true); return; }
   const mod = await import('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/+esm');
   const XLSX = mod.default ?? mod;
-  const { desde, hasta, filas, resumenSuc, resumenDep } = ultimoReporte;
   const wb = XLSX.utils.book_new();
-  const detalle = filas.map(f => ({
-    Fecha: f.fecha, Sucursal: f.sucursal, Categoría: f.categoria, Tipo: f.tipo,
-    PLU: f.plu, Producto: f.producto, Departamento: f.departamento, Unidad: f.unidad,
-    Cantidad: f.cantidad, 'Costo unitario': f.costo_unitario, 'Valor a costo': f.valor
-  }));
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(detalle), 'Detalle');
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(resumenSuc), 'Por sucursal');
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(resumenDep), 'Por departamento');
-  XLSX.writeFile(wb, `mermas_${desde}_a_${hasta}.xlsx`);
+  for (const h of ultimoReporte.hojas) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(h.rows), h.nombre);
+  XLSX.writeFile(wb, `mermas_${ultimoReporte.desde}_a_${ultimoReporte.hasta}.xlsx`);
 }
 
 function exportarPDF() {
@@ -715,8 +760,10 @@ $('ir-reportes').addEventListener('click', async e => {
   cerrarMenuMovil();
   mostrarVista('reportes');
   $('titulo').textContent = 'Reportes';
-  $('subtitulo').textContent = 'Mermas y consumos consolidados, con exportación a Excel y PDF.';
-  await iniciarReportes();
+  $('subtitulo').textContent = esGerencia()
+    ? 'Mermas y consumos consolidados, con exportación a Excel y PDF.'
+    : 'Registros de tu sucursal, con exportación a Excel y PDF.';
+  try { await iniciarReportes(); } catch (err) { $('r-resultado').innerHTML = '<p class="error">No se pudieron cargar los reportes.</p>'; }
 });
 $('r-generar').addEventListener('click', generarReporte);
 $('r-excel').addEventListener('click', exportarExcel);
@@ -728,8 +775,8 @@ async function salir() {
 }
 
 // Navegación del menú (la sucursal solo tiene una vista; estos enlaces llevan a sus cajas).
-$('ir-registro').addEventListener('click', e => { e.preventDefault(); cerrarMenuMovil(); $('caja-buscar').scrollIntoView({ behavior: 'smooth' }); });
-$('ir-hoy').addEventListener('click', e => { e.preventDefault(); cerrarMenuMovil(); $('caja-hoy').scrollIntoView({ behavior: 'smooth' }); });
+$('ir-registro').addEventListener('click', e => { e.preventDefault(); cerrarMenuMovil(); mostrarVista('sucursal'); $('titulo').textContent = tituloSucursal; $('caja-buscar').scrollIntoView({ behavior: 'smooth' }); });
+$('ir-hoy').addEventListener('click', e => { e.preventDefault(); cerrarMenuMovil(); mostrarVista('sucursal'); $('titulo').textContent = tituloSucursal; $('caja-hoy').scrollIntoView({ behavior: 'smooth' }); });
 $('ir-tablero').addEventListener('click', e => { e.preventDefault(); cerrarMenuMovil(); mostrarVista('gerencia'); $('titulo').textContent = 'Tablero'; cargarTablero(); });
 $('abrir-menu').addEventListener('click', () => $('menu').classList.toggle('abierto'));
 $('g-mes').addEventListener('change', () => cargarTablero());
