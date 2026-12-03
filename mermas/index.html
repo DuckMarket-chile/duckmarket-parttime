@@ -43,7 +43,7 @@
     <a href="#" id="ir-registro" class="activo">Registrar merma o consumo</a>
     <a href="#" id="ir-hoy">Registros de hoy</a>
     <div class="grupo" id="grupo-admin" hidden>GESTIÓN</div>
-    <a href="#" id="ir-proximo" hidden>Análisis y tablero</a>
+    <a href="#" id="ir-tablero" hidden>Tablero</a>
 
     <div class="yo">
       <b id="quien"></b>
@@ -75,7 +75,7 @@
       <div class="rejilla">
         <section class="caja" id="caja-buscar">
           <div class="caja-tit"><h2>Buscar producto</h2></div>
-          <form id="form-buscar" style="display:flex; flex-direction:column; gap:12px">
+          <form id="form-buscar" class="campos2" style="grid-template-columns:1fr; gap:12px">
             <label class="campo">PLU, código EAN o nombre
               <input id="buscar" autocomplete="off" placeholder="Ej: 1234, 7801234567890 o galleta">
             </label>
@@ -114,12 +114,18 @@
       </div>
     </div>
 
-    <!-- Otros roles -->
-    <div id="vista-proxima" hidden>
+    <!-- Vista gerencia / administrador -->
+    <div id="vista-gerencia" hidden>
+      <div class="tarjetas">
+        <div class="tarjeta"><span>Gasto del período</span><span class="cifra" id="g-actual">$0</span><small id="g-periodo">—</small></div>
+        <div class="tarjeta"><span>Mismo período mes anterior</span><span class="cifra" id="g-base">$0</span><small id="g-periodo-base">—</small></div>
+        <div class="tarjeta"><span>Variación</span><span class="cifra" id="g-var">—</span><small>verde hasta +5%, amarillo hasta +15%</small></div>
+      </div>
       <div class="rejilla">
         <section class="caja ancho2">
-          <div class="caja-tit"><h2>En preparación</h2></div>
-          <p class="nota">Esta vista todavía está en preparación.</p>
+          <div class="caja-tit"><h2>Tablero por sucursal</h2></div>
+          <p class="nota">Mermas y consumos valorados a costo. Solo lectura.</p>
+          <div class="tabla-caja" id="g-tabla"></div>
         </section>
       </div>
     </div>
@@ -155,7 +161,7 @@ function mostrarVista(vista) {
   $('login').hidden = vista !== 'login';
   $('app').hidden = vista === 'login';
   $('vista-sucursal').hidden = vista !== 'sucursal';
-  $('vista-proxima').hidden = vista !== 'proxima';
+  $('vista-gerencia').hidden = vista !== 'gerencia';
 }
 
 function cerrarMenuMovil() { $('menu').classList.remove('abierto'); }
@@ -196,11 +202,7 @@ async function cargarPerfil() {
   $('rol').textContent = data.rol === 'sucursal' ? 'Sucursal' : (data.rol === 'admin' ? 'Administrador' : 'Gerente');
 
   if (data.rol === 'sucursal') await iniciarSucursal();
-  else {
-    $('titulo').textContent = 'Mermas';
-    $('subtitulo').textContent = 'Vista de ' + $('rol').textContent.toLowerCase();
-    mostrarVista('proxima');
-  }
+  else await iniciarGerencia();
 }
 
 async function iniciarSucursal() {
@@ -352,6 +354,91 @@ async function cargarHoy() {
   </table>`;
 }
 
+// ---------- Gerencia / administrador: tablero (solo lectura, valorado a costo)
+const fmtDiaChile = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit' });
+const pesos = n => '$' + Math.round(Number(n) || 0).toLocaleString('es-CL');
+
+function semaforo(actual, base) {
+  if (!base) return { txt: 'Sin base', cls: 'neu' };
+  const v = (actual - base) / base;
+  if (v <= 0.05) return { txt: 'Verde', cls: 'ok' };
+  if (v <= 0.15) return { txt: 'Amarillo', cls: 'aviso' };
+  return { txt: 'Rojo', cls: 'mal' };
+}
+
+async function iniciarGerencia() {
+  mostrarVista('gerencia');
+  $('titulo').textContent = 'Tablero';
+  $('subtitulo').textContent = 'Mermas y consumos del mes, valorados a costo.';
+  $('grupo-admin').hidden = false;
+  $('ir-tablero').hidden = false;
+  await cargarTablero();
+}
+
+async function cargarTablero() {
+  const [{ data: suc }, { data: tipos }, { data: regs, error }] = await Promise.all([
+    sb.from('mer_sucursales').select('id, nombre').order('id'),
+    sb.from('mer_tipos').select('id, es_merma'),
+    sb.rpc('mer_registros_costos')
+  ]);
+  if (error) { $('g-tabla').innerHTML = '<p class="error">No se pudo cargar el tablero.</p>'; return; }
+
+  const mermaIds = new Set((tipos ?? []).filter(t => t.es_merma).map(t => t.id));
+
+  // Día de hoy en Chile y período comparable.
+  const [y, m, d] = fmtDiaChile.format(new Date()).split('-').map(Number);
+  const pm = m === 1 ? 12 : m - 1;
+  const py = m === 1 ? y - 1 : y;
+  const ultimoPrev = new Date(Date.UTC(py, pm, 0)).getUTCDate();
+  const diaBase = Math.min(d, ultimoPrev);
+
+  const mesActual = `${y}-${String(m).padStart(2, '0')}`;
+  const mesPrev = `${py}-${String(pm).padStart(2, '0')}`;
+
+  const acum = {};
+  for (const s of suc ?? []) acum[s.id] = { nombre: s.nombre, actual: 0, base: 0 };
+  const total = { actual: 0, base: 0 };
+
+  for (const r of regs ?? []) {
+    if (!mermaIds.has(r.tipo_id)) continue;
+    const dia = fmtDiaChile.format(new Date(r.creado_en)); // YYYY-MM-DD en Chile
+    const mes = dia.slice(0, 7);
+    const diaNum = Number(dia.slice(8, 10));
+    const valor = Number(r.valor_costo) || 0;
+    if (mes === mesActual && diaNum <= d) {
+      if (acum[r.sucursal_id]) acum[r.sucursal_id].actual += valor;
+      total.actual += valor;
+    } else if (mes === mesPrev && diaNum <= diaBase) {
+      if (acum[r.sucursal_id]) acum[r.sucursal_id].base += valor;
+      total.base += valor;
+    }
+  }
+
+  const sem = semaforo(total.actual, total.base);
+  $('g-actual').textContent = pesos(total.actual);
+  $('g-base').textContent = pesos(total.base);
+  $('g-periodo').textContent = `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')} del mes actual`;
+  $('g-periodo-base').textContent = `días 1 al ${diaBase} del mes anterior`;
+  $('g-var').textContent = total.base ? ((total.actual - total.base) / total.base * 100).toFixed(1).replace('.', ',') + '%' : '—';
+
+  const filas = Object.values(acum).map(s => {
+    const x = semaforo(s.actual, s.base);
+    return `<tr>
+      <td class="fuerte" data-t="Sucursal">${esc(s.nombre)}</td>
+      <td class="num" data-t="Mes actual">${pesos(s.actual)}</td>
+      <td class="num" data-t="Mes anterior">${pesos(s.base)}</td>
+      <td class="num" data-t="Variación">${s.base ? ((s.actual - s.base) / s.base * 100).toFixed(1).replace('.', ',') + '%' : '—'}</td>
+      <td data-t="Semáforo"><span class="est ${x.cls}">${x.txt}</span></td>
+    </tr>`;
+  }).join('');
+
+  $('g-tabla').innerHTML = `<table class="tarjetas-movil">
+    <thead><tr><th>Sucursal</th><th class="num">Mes actual</th><th class="num">Mes anterior</th><th class="num">Variación</th><th>Semáforo</th></tr></thead>
+    <tbody>${filas}</tbody>
+    <tfoot><tr><td>Total</td><td class="num">${pesos(total.actual)}</td><td class="num">${pesos(total.base)}</td><td class="num">${total.base ? ((total.actual - total.base) / total.base * 100).toFixed(1).replace('.', ',') + '%' : '—'}</td><td><span class="est ${sem.cls}">${sem.txt}</span></td></tr></tfoot>
+  </table>`;
+}
+
 async function salir() {
   await sb.auth.signOut();
   location.reload();
@@ -360,6 +447,7 @@ async function salir() {
 // Navegación del menú (la sucursal solo tiene una vista; estos enlaces llevan a sus cajas).
 $('ir-registro').addEventListener('click', e => { e.preventDefault(); cerrarMenuMovil(); $('caja-buscar').scrollIntoView({ behavior: 'smooth' }); });
 $('ir-hoy').addEventListener('click', e => { e.preventDefault(); cerrarMenuMovil(); $('caja-hoy').scrollIntoView({ behavior: 'smooth' }); });
+$('ir-tablero').addEventListener('click', e => { e.preventDefault(); cerrarMenuMovil(); mostrarVista('gerencia'); $('titulo').textContent = 'Tablero'; cargarTablero(); });
 $('abrir-menu').addEventListener('click', () => $('menu').classList.toggle('abierto'));
 
 $('form-login').addEventListener('submit', entrar);
