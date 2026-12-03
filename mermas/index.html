@@ -147,6 +147,11 @@
           <p class="nota">Merma con sus subcategorías, y consumo.</p>
           <div class="tabla-caja" id="g-tipos"></div>
         </section>
+        <section class="caja ancho2">
+          <div class="caja-tit"><h2>Alertas de merma</h2></div>
+          <p class="nota">Productos cuya merma del mes duplica el promedio de los 3 meses anteriores (mínimo $50.000).</p>
+          <div class="tabla-caja" id="g-alertas"></div>
+        </section>
       </div>
     </div>
 
@@ -558,6 +563,44 @@ async function cargarTablero() {
     <thead><tr><th>Categoría / tipo</th><th class="num">Mes actual</th><th class="num">Comparación</th><th class="num">Variación</th></tr></thead>
     <tbody>${filasTipo}</tbody>
   </table>`;
+  await renderAlertas(mes, suc, tipos, regs);
+}
+
+async function renderAlertas(mes, suc, tipos, regs) {
+  const prods = await cargarProductos();
+  const sucNombre = Object.fromEntries(suc.map(s => [s.id, s.nombre]));
+  const categoriaPor = Object.fromEntries(tipos.map(t => [t.id, t.categoria]));
+  const [y, m] = mes.split('-').map(Number);
+  const previos = [1, 2, 3].map(i => {
+    const d = new Date(Date.UTC(y, m - 1 - i, 1));
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+  });
+  const acum = {};
+  for (const r of regs) {
+    if (categoriaPor[r.tipo_id] !== 'Merma') continue;
+    const ym = fmtDiaChile.format(new Date(r.creado_en)).slice(0, 7);
+    const enActual = ym === mes;
+    if (!enActual && !previos.includes(ym)) continue;
+    const k = r.sucursal_id + '|' + r.producto_id;
+    acum[k] ??= { sucursal: sucNombre[r.sucursal_id] ?? '', producto: prods[r.producto_id]?.descripcion ?? '', actual: 0, previo: 0 };
+    const valor = Number(r.valor_costo) || 0;
+    if (enActual) acum[k].actual += valor; else acum[k].previo += valor;
+  }
+  const alertas = Object.values(acum)
+    .map(a => ({ ...a, promedio: a.previo / 3 }))
+    .filter(a => a.actual >= 50000 && a.actual >= 2 * a.promedio)
+    .sort((a, b) => b.actual - a.actual)
+    .slice(0, 15);
+  $('g-alertas').innerHTML = alertas.length
+    ? `<table class="tarjetas-movil">
+    <thead><tr><th>Sucursal</th><th>Producto</th><th class="num">Mes actual</th><th class="num">Promedio 3 meses</th></tr></thead>
+    <tbody>${alertas.map(a => `<tr>
+      <td data-t="Sucursal">${esc(a.sucursal)}</td>
+      <td data-t="Producto">${esc(a.producto)}</td>
+      <td class="num" data-t="Mes actual">${pesos(a.actual)}</td>
+      <td class="num" data-t="Promedio 3 meses">${pesos(a.promedio)}</td></tr>`).join('')}</tbody>
+  </table>`
+    : '<p class="vacio">Sin alertas para este mes.</p>';
 }
 
 // ---------- Reportes: admin y gerente ven valores a costo; cada sucursal ve solo sus registros, sin costos
