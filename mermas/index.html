@@ -88,7 +88,7 @@
 
         <section class="caja" id="form-registro" hidden>
           <div class="caja-tit"><h2>Registrar</h2></div>
-          <p id="producto-sel" class="nota"></p>
+          <div id="producto-sel" class="nota"></div>
           <form id="registrar-form" style="display:flex; flex-direction:column; gap:12px">
             <label class="campo">Tipo
               <select id="tipo" required></select>
@@ -116,9 +116,14 @@
 
     <!-- Vista gerencia / administrador -->
     <div id="vista-gerencia" hidden>
+      <div class="botones" style="margin-bottom:12px">
+        <label class="campo">Mes
+          <select id="g-mes"></select>
+        </label>
+      </div>
       <div class="tarjetas">
         <div class="tarjeta"><span>Gasto del período</span><span class="cifra" id="g-actual">$0</span><small id="g-periodo">—</small></div>
-        <div class="tarjeta"><span>Mismo período mes anterior</span><span class="cifra" id="g-base">$0</span><small id="g-periodo-base">—</small></div>
+        <div class="tarjeta"><span>Período de comparación</span><span class="cifra" id="g-base">$0</span><small id="g-periodo-base">—</small></div>
         <div class="tarjeta"><span>Variación</span><span class="cifra" id="g-var">—</span><small>verde hasta +5%, amarillo hasta +15%</small></div>
       </div>
       <div class="rejilla">
@@ -128,8 +133,8 @@
           <div class="tabla-caja" id="g-tabla"></div>
         </section>
         <section class="caja ancho2">
-          <div class="caja-tit"><h2>Por tipo de registro</h2></div>
-          <p class="nota">Todos los tipos, valorados a costo.</p>
+          <div class="caja-tit"><h2>Por categoría y tipo</h2></div>
+          <p class="nota">Merma con sus subcategorías, y consumo.</p>
           <div class="tabla-caja" id="g-tipos"></div>
         </section>
       </div>
@@ -147,11 +152,13 @@ const sb = createClient('https://dnaqxvpwubjaltaxkrpa.supabase.co', 'sb_publisha
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const dato = v => (v === null || v === undefined || v === '') ? '—' : esc(v);
 
 let usuarioId = null;
 let perfil = null;
 let productoElegido = null;
 let avisoTimer = null;
+let datosTablero = null;
 
 function mostrarMensaje(texto, malo = false) {
   const m = $('mensaje');
@@ -214,11 +221,11 @@ async function iniciarSucursal() {
   mostrarVista('sucursal');
   const [{ data: suc }, { data: tipos }] = await Promise.all([
     sb.from('mer_sucursales').select('nombre').eq('id', perfil.sucursal_id).single(),
-    sb.from('mer_tipos').select('id, nombre').order('nombre')
+    sb.from('mer_tipos').select('id, nombre, categoria').order('categoria').order('nombre')
   ]);
   $('titulo').textContent = `Sucursal ${suc?.nombre ?? ''}`;
   $('subtitulo').textContent = 'Registra mermas y consumos del día.';
-  $('tipo').innerHTML = (tipos ?? []).map(t => `<option value="${t.id}">${esc(t.nombre)}</option>`).join('');
+  $('tipo').innerHTML = (tipos ?? []).map(t => `<option value="${t.id}">${esc(t.categoria)}: ${esc(t.nombre)}</option>`).join('');
   await cargarHoy();
 }
 
@@ -230,24 +237,26 @@ async function buscar(e) {
   const cont = $('resultados');
   cont.innerHTML = '<p class="nota">Buscando…</p>';
 
+  const CAMPOS = 'id, plu, descripcion, unidad, departamento';
+
   // Búsqueda por PLU o nombre (sin costos).
   const { data: porNombre, error } = await sb.from('mer_productos')
-    .select('id, plu, descripcion, unidad')
+    .select(CAMPOS)
     .eq('activo', true)
     .or(`plu.eq.${limpio},descripcion.ilike.*${limpio}*`)
     .order('descripcion')
     .limit(20);
 
+  if (error) { cont.innerHTML = '<p class="error">No se pudo buscar.</p>'; return; }
+
   // Búsqueda por código EAN.
   let porEan = [];
   if (/^\d{6,14}$/.test(limpio)) {
     const { data } = await sb.from('mer_codigos_ean')
-      .select('mer_productos(id, plu, descripcion, unidad, activo)')
+      .select(`mer_productos(${CAMPOS}, activo)`)
       .eq('ean', limpio);
     porEan = (data ?? []).map(r => r.mer_productos).filter(p => p && p.activo);
   }
-
-  if (error) { cont.innerHTML = '<p class="error">No se pudo buscar.</p>'; return; }
 
   const vistos = new Set();
   const lista = [...porEan, ...(porNombre ?? [])].filter(p => {
@@ -258,12 +267,22 @@ async function buscar(e) {
 
   if (!lista.length) { cont.innerHTML = '<p class="vacio">No encontramos ese producto.</p>'; return; }
 
+  // Códigos EAN de los productos encontrados.
+  const eanPor = {};
+  const { data: eans } = await sb.from('mer_codigos_ean')
+    .select('producto_id, ean')
+    .in('producto_id', lista.map(p => p.id));
+  for (const r of eans ?? []) (eanPor[r.producto_id] ??= []).push(r.ean);
+  lista.forEach(p => { p.eans = eanPor[p.id] ?? []; });
+
   cont.innerHTML = '<div class="sugerencias"></div>';
   const caja = cont.firstElementChild;
   for (const p of lista) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.innerHTML = `${esc(p.descripcion)}<small>PLU ${esc(p.plu ?? '—')} · ${esc(p.unidad)}</small>`;
+    b.innerHTML = `${esc(p.descripcion)}
+      <small>PLU ${dato(p.plu)} · EAN ${p.eans.length ? esc(p.eans.join(', ')) : '—'} · ${esc(p.unidad)}<br>
+      Departamento: ${dato(p.departamento)}</small>`;
     b.addEventListener('click', () => elegir(p));
     caja.appendChild(b);
   }
@@ -271,7 +290,10 @@ async function buscar(e) {
 
 function elegir(p) {
   productoElegido = p;
-  $('producto-sel').textContent = `${p.descripcion} (PLU ${p.plu ?? '—'})`;
+  $('producto-sel').innerHTML = `
+    <b>${esc(p.descripcion)}</b><br>
+    PLU ${dato(p.plu)} · EAN ${p.eans?.length ? esc(p.eans.join(', ')) : '—'} · Unidad ${esc(p.unidad)}<br>
+    Departamento: ${dato(p.departamento)}`;
   $('unidad').textContent = p.unidad;
   const kg = p.unidad === 'KG';
   $('cantidad').step = kg ? '0.01' : '1';
@@ -329,7 +351,7 @@ async function cargarHoy() {
   inicio.setHours(0, 0, 0, 0);
   // Sin costos: solo se piden producto, tipo, cantidad y hora.
   const { data, error } = await sb.from('mer_registros')
-    .select('id, cantidad, motivo, creado_en, mer_productos(descripcion, unidad), mer_tipos(nombre)')
+    .select('id, cantidad, motivo, creado_en, mer_productos(descripcion, unidad, departamento), mer_tipos(nombre, categoria)')
     .gte('creado_en', inicio.toISOString())
     .order('creado_en', { ascending: false });
 
@@ -347,8 +369,8 @@ async function cargarHoy() {
     const cant = r.mer_productos?.unidad === 'KG' ? Number(r.cantidad).toFixed(2) + ' kg' : Number(r.cantidad) + ' un';
     return `<tr>
       <td data-t="Hora">${hora}</td>
-      <td class="fuerte" data-t="Producto">${esc(r.mer_productos?.descripcion)}</td>
-      <td data-t="Tipo">${esc(r.mer_tipos?.nombre)}</td>
+      <td class="fuerte" data-t="Producto">${esc(r.mer_productos?.descripcion)}<br><small class="gris">${dato(r.mer_productos?.departamento)}</small></td>
+      <td data-t="Tipo">${esc(r.mer_tipos?.categoria)}: ${esc(r.mer_tipos?.nombre)}</td>
       <td class="num" data-t="Cantidad">${cant}</td>
       <td class="gris" data-t="Motivo">${esc(r.motivo ?? '')}</td>
     </tr>`;
@@ -362,6 +384,10 @@ async function cargarHoy() {
 // ---------- Gerencia / administrador: tablero (solo lectura, valorado a costo)
 const fmtDiaChile = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit' });
 const pesos = n => '$' + Math.round(Number(n) || 0).toLocaleString('es-CL');
+const NOMBRES_MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const nombreMes = ym => `${NOMBRES_MES[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
+const diasEnMes = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+const pct = (actual, base) => base ? ((actual - base) / base * 100).toFixed(1).replace('.', ',') + '%' : '—';
 
 function semaforo(actual, base) {
   if (!base) return { txt: 'Sin base', cls: 'neu' };
@@ -381,78 +407,105 @@ async function iniciarGerencia() {
 }
 
 async function cargarTablero() {
-  const [{ data: suc }, { data: tipos }, { data: regs, error }] = await Promise.all([
-    sb.from('mer_sucursales').select('id, nombre').order('id'),
-    sb.from('mer_tipos').select('id, nombre').order('nombre'),
-    sb.rpc('mer_registros_costos')
-  ]);
-  if (error) { $('g-tabla').innerHTML = '<p class="error">No se pudo cargar el tablero.</p>'; return; }
+  if (!datosTablero) {
+    const [{ data: suc }, { data: tipos }, { data: regs, error }] = await Promise.all([
+      sb.from('mer_sucursales').select('id, nombre').order('id'),
+      sb.from('mer_tipos').select('id, nombre, categoria').order('categoria').order('nombre'),
+      sb.rpc('mer_registros_costos')
+    ]);
+    if (error) { $('g-tabla').innerHTML = '<p class="error">No se pudo cargar el tablero.</p>'; return; }
+    datosTablero = { suc: suc ?? [], tipos: tipos ?? [], regs: regs ?? [] };
+  }
+  const { suc, tipos, regs } = datosTablero;
+
+  // Mes de hoy en Chile y lista de meses con datos.
+  const hoy = fmtDiaChile.format(new Date());
+  const mesHoy = hoy.slice(0, 7);
+  const meses = [...new Set([mesHoy, ...regs.map(r => fmtDiaChile.format(new Date(r.creado_en)).slice(0, 7))])].sort().reverse();
+  const sel = $('g-mes');
+  const previo = sel.value;
+  sel.innerHTML = meses.map(ym => `<option value="${ym}">${nombreMes(ym)}</option>`).join('');
+  sel.value = meses.includes(previo) ? previo : mesHoy;
+
+  const mes = sel.value;
+  const [y, m] = mes.split('-').map(Number);
+  const esActual = mes === mesHoy;
+  const dHoy = Number(hoy.slice(8, 10));
+  const d = esActual ? dHoy : diasEnMes(y, m);
+
+  const py = m === 1 ? y - 1 : y;
+  const pm = m === 1 ? 12 : m - 1;
+  const mesPrev = `${py}-${String(pm).padStart(2, '0')}`;
+  const diasPrev = diasEnMes(py, pm);
+  const diaBase = esActual ? Math.min(dHoy, diasPrev) : diasPrev;
 
   const porTipo = {};
-  for (const t of tipos ?? []) porTipo[t.id] = { nombre: t.nombre, actual: 0, base: 0 };
-
-  // Día de hoy en Chile y período comparable.
-  const [y, m, d] = fmtDiaChile.format(new Date()).split('-').map(Number);
-  const pm = m === 1 ? 12 : m - 1;
-  const py = m === 1 ? y - 1 : y;
-  const ultimoPrev = new Date(Date.UTC(py, pm, 0)).getUTCDate();
-  const diaBase = Math.min(d, ultimoPrev);
-
-  const mesActual = `${y}-${String(m).padStart(2, '0')}`;
-  const mesPrev = `${py}-${String(pm).padStart(2, '0')}`;
-
+  for (const t of tipos) porTipo[t.id] = { nombre: t.nombre, categoria: t.categoria, actual: 0, base: 0 };
   const acum = {};
-  for (const s of suc ?? []) acum[s.id] = { nombre: s.nombre, actual: 0, base: 0 };
+  for (const s of suc) acum[s.id] = { nombre: s.nombre, actual: 0, base: 0 };
   const total = { actual: 0, base: 0 };
 
-  for (const r of regs ?? []) {
+  for (const r of regs) {
     const dia = fmtDiaChile.format(new Date(r.creado_en)); // YYYY-MM-DD en Chile
-    const mes = dia.slice(0, 7);
+    const ym = dia.slice(0, 7);
     const diaNum = Number(dia.slice(8, 10));
     const valor = Number(r.valor_costo) || 0;
-    if (mes === mesActual && diaNum <= d) {
-      if (acum[r.sucursal_id]) acum[r.sucursal_id].actual += valor;
-      total.actual += valor;
-      if (porTipo[r.tipo_id]) porTipo[r.tipo_id].actual += valor;
-    } else if (mes === mesPrev && diaNum <= diaBase) {
-      if (acum[r.sucursal_id]) acum[r.sucursal_id].base += valor;
-      total.base += valor;
-      if (porTipo[r.tipo_id]) porTipo[r.tipo_id].base += valor;
-    }
+    let bucket = null;
+    if (ym === mes && diaNum <= d) bucket = 'actual';
+    else if (ym === mesPrev && diaNum <= diaBase) bucket = 'base';
+    if (!bucket) continue;
+    if (acum[r.sucursal_id]) acum[r.sucursal_id][bucket] += valor;
+    total[bucket] += valor;
+    if (porTipo[r.tipo_id]) porTipo[r.tipo_id][bucket] += valor;
   }
 
   const sem = semaforo(total.actual, total.base);
   $('g-actual').textContent = pesos(total.actual);
   $('g-base').textContent = pesos(total.base);
-  $('g-periodo').textContent = `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')} del mes actual`;
-  $('g-periodo-base').textContent = `días 1 al ${diaBase} del mes anterior`;
-  $('g-var').textContent = total.base ? ((total.actual - total.base) / total.base * 100).toFixed(1).replace('.', ',') + '%' : '—';
+  $('g-periodo').textContent = esActual
+    ? `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')} del mes actual`
+    : `mes completo de ${nombreMes(mes)}`;
+  $('g-periodo-base').textContent = esActual
+    ? `días 1 al ${diaBase} de ${nombreMes(mesPrev)}`
+    : `mes completo de ${nombreMes(mesPrev)}`;
+  $('g-var').textContent = pct(total.actual, total.base);
 
   const filas = Object.values(acum).map(s => {
     const x = semaforo(s.actual, s.base);
     return `<tr>
       <td class="fuerte" data-t="Sucursal">${esc(s.nombre)}</td>
       <td class="num" data-t="Mes actual">${pesos(s.actual)}</td>
-      <td class="num" data-t="Mes anterior">${pesos(s.base)}</td>
-      <td class="num" data-t="Variación">${s.base ? ((s.actual - s.base) / s.base * 100).toFixed(1).replace('.', ',') + '%' : '—'}</td>
+      <td class="num" data-t="Comparación">${pesos(s.base)}</td>
+      <td class="num" data-t="Variación">${pct(s.actual, s.base)}</td>
       <td data-t="Semáforo"><span class="est ${x.cls}">${x.txt}</span></td>
     </tr>`;
   }).join('');
 
   $('g-tabla').innerHTML = `<table class="tarjetas-movil">
-    <thead><tr><th>Sucursal</th><th class="num">Mes actual</th><th class="num">Mes anterior</th><th class="num">Variación</th><th>Semáforo</th></tr></thead>
+    <thead><tr><th>Sucursal</th><th class="num">Mes actual</th><th class="num">Comparación</th><th class="num">Variación</th><th>Semáforo</th></tr></thead>
     <tbody>${filas}</tbody>
-    <tfoot><tr><td>Total</td><td class="num">${pesos(total.actual)}</td><td class="num">${pesos(total.base)}</td><td class="num">${total.base ? ((total.actual - total.base) / total.base * 100).toFixed(1).replace('.', ',') + '%' : '—'}</td><td><span class="est ${sem.cls}">${sem.txt}</span></td></tr></tfoot>
+    <tfoot><tr><td>Total</td><td class="num">${pesos(total.actual)}</td><td class="num">${pesos(total.base)}</td><td class="num">${pct(total.actual, total.base)}</td><td><span class="est ${sem.cls}">${sem.txt}</span></td></tr></tfoot>
   </table>`;
 
-  const filasTipo = Object.values(porTipo).map(t => `<tr>
-      <td class="fuerte" data-t="Tipo">${esc(t.nombre)}</td>
+  // Por categoría: subtotal de cada categoría y luego sus tipos.
+  const categorias = [...new Set(Object.values(porTipo).map(t => t.categoria))];
+  const filasTipo = categorias.map(cat => {
+    const items = Object.values(porTipo).filter(t => t.categoria === cat);
+    const sub = items.reduce((a, t) => ({ actual: a.actual + t.actual, base: a.base + t.base }), { actual: 0, base: 0 });
+    const cabecera = `<tr class="fuerte">
+      <td data-t="Categoría"><b>${esc(cat)}</b></td>
+      <td class="num" data-t="Mes actual"><b>${pesos(sub.actual)}</b></td>
+      <td class="num" data-t="Comparación"><b>${pesos(sub.base)}</b></td>
+      <td class="num" data-t="Variación"><b>${pct(sub.actual, sub.base)}</b></td></tr>`;
+    const detalle = items.map(t => `<tr>
+      <td data-t="Tipo">&nbsp;&nbsp;${esc(t.nombre)}</td>
       <td class="num" data-t="Mes actual">${pesos(t.actual)}</td>
-      <td class="num" data-t="Mes anterior">${pesos(t.base)}</td>
-      <td class="num" data-t="Variación">${t.base ? ((t.actual - t.base) / t.base * 100).toFixed(1).replace('.', ',') + '%' : '—'}</td>
-    </tr>`).join('');
+      <td class="num" data-t="Comparación">${pesos(t.base)}</td>
+      <td class="num" data-t="Variación">${pct(t.actual, t.base)}</td></tr>`).join('');
+    return cabecera + detalle;
+  }).join('');
   $('g-tipos').innerHTML = `<table class="tarjetas-movil">
-    <thead><tr><th>Tipo</th><th class="num">Mes actual</th><th class="num">Mes anterior</th><th class="num">Variación</th></tr></thead>
+    <thead><tr><th>Categoría / tipo</th><th class="num">Mes actual</th><th class="num">Comparación</th><th class="num">Variación</th></tr></thead>
     <tbody>${filasTipo}</tbody>
   </table>`;
 }
@@ -467,6 +520,7 @@ $('ir-registro').addEventListener('click', e => { e.preventDefault(); cerrarMenu
 $('ir-hoy').addEventListener('click', e => { e.preventDefault(); cerrarMenuMovil(); $('caja-hoy').scrollIntoView({ behavior: 'smooth' }); });
 $('ir-tablero').addEventListener('click', e => { e.preventDefault(); cerrarMenuMovil(); mostrarVista('gerencia'); $('titulo').textContent = 'Tablero'; cargarTablero(); });
 $('abrir-menu').addEventListener('click', () => $('menu').classList.toggle('abierto'));
+$('g-mes').addEventListener('change', () => cargarTablero());
 
 $('form-login').addEventListener('submit', entrar);
 $('form-buscar').addEventListener('submit', buscar);
