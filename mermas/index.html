@@ -61,6 +61,7 @@
     <div class="grupo" id="grupo-admin" hidden>GESTIÓN</div>
     <a href="#" id="ir-tablero" hidden>Tablero</a>
     <a href="#" id="ir-reportes" hidden>Reportes</a>
+    <a href="#" id="ir-correcciones" hidden>Corregir registros</a>
 
     <div class="yo">
       <b id="quien"></b>
@@ -187,6 +188,20 @@
       </section>
       <div id="r-resultado"></div>
     </div>
+    <!-- Vista corregir registros (solo administrador) -->
+    <div id="vista-correcciones" hidden>
+      <section class="caja ancho2">
+        <div class="caja-tit"><h2>Corregir registros</h2></div>
+        <p class="nota">Puedes corregir cualquier registro. Las sucursales solo pueden corregir registros del día.</p>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px">
+          <label class="campo">Fecha<input id="c-fecha" type="date"></label>
+          <label class="campo">Sucursal<select id="c-suc"></select></label>
+        </div>
+      </section>
+      <section class="caja ancho2">
+        <div class="tabla-caja" id="c-tabla"></div>
+      </section>
+    </div>
     <!-- Vista ayuda (todos los perfiles) -->
     <div id="vista-ayuda" hidden>
       <div class="ayuda">
@@ -305,6 +320,7 @@ function mostrarVista(vista) {
   $('vista-sucursal').hidden = vista !== 'sucursal';
   $('vista-gerencia').hidden = vista !== 'gerencia';
   $('vista-reportes').hidden = vista !== 'reportes';
+  $('vista-correcciones').hidden = vista !== 'correcciones';
   $('vista-ayuda').hidden = vista !== 'ayuda';
 }
 
@@ -556,8 +572,8 @@ async function cargarHoy() {
   </table>`;
 }
 
-// Corrige la cantidad de un registro de hoy (la regla la valida la base de datos).
-$('hoy').addEventListener('click', async e => {
+// Corrige la cantidad de un registro (la regla de fechas la valida la base de datos).
+document.addEventListener('click', async e => {
   const b = e.target.closest('[data-corregir]');
   if (!b) return;
   const actual = Number(b.dataset.cant);
@@ -576,8 +592,60 @@ $('hoy').addEventListener('click', async e => {
   if (error) { mostrarMensaje('No se pudo corregir: ' + (error.message || 'error desconocido'), true); return; }
 
   mostrarMensaje('Cantidad corregida.');
-  await cargarHoy();
+  if ($('vista-correcciones').hidden) await cargarHoy();
+  else await cargarCorrecciones();
 });
+
+// Pantalla de corrección para el administrador: cualquier fecha y sucursal.
+async function prepararCorrecciones() {
+  const { data: sucs } = await sb.from('mer_sucursales').select('id, nombre').order('id');
+  $('c-suc').innerHTML = '<option value="">Todas</option>' + (sucs ?? []).map(s => `<option value="${s.id}">${esc(s.nombre)}</option>`).join('');
+  $('c-fecha').value = fmtDiaChile.format(new Date());
+}
+
+async function cargarCorrecciones() {
+  const f = $('c-fecha').value || fmtDiaChile.format(new Date());
+  const inicio = new Date(`${f}T00:00:00`);
+  const fin = new Date(inicio.getTime() + 86400000);
+  let consulta = sb.from('mer_registros')
+    .select('id, cantidad, motivo, creado_en, mer_sucursales(nombre), mer_productos(descripcion, unidad, departamento), mer_tipos(nombre, categoria)')
+    .gte('creado_en', inicio.toISOString())
+    .lt('creado_en', fin.toISOString())
+    .order('creado_en', { ascending: false });
+  if ($('c-suc').value) consulta = consulta.eq('sucursal_id', Number($('c-suc').value));
+
+  const { data, error } = await consulta;
+  if (error) { $('c-tabla').innerHTML = '<p class="error">No se pudieron cargar los registros.</p>'; return; }
+  if (!data?.length) { $('c-tabla').innerHTML = '<p class="vacio">No hay registros en ese día.</p>'; return; }
+
+  const filas = data.map(r => {
+    const hora = new Date(r.creado_en).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Santiago' });
+    const cant = r.mer_productos?.unidad === 'KG' ? Number(r.cantidad).toFixed(2) + ' kg' : Number(r.cantidad) + ' un';
+    return `<tr>
+      <td data-t="Hora">${hora}</td>
+      <td data-t="Sucursal">${esc(r.mer_sucursales?.nombre)}</td>
+      <td class="fuerte" data-t="Producto">${esc(r.mer_productos?.descripcion)}<br><small class="gris">${dato(r.mer_productos?.departamento)}</small></td>
+      <td data-t="Tipo">${esc(r.mer_tipos?.categoria)}: ${esc(r.mer_tipos?.nombre)}</td>
+      <td class="num" data-t="Cantidad">${cant}</td>
+      <td class="gris" data-t="Motivo">${esc(r.motivo ?? '')}</td>
+      <td data-t=""><button class="btn" type="button" data-corregir="${r.id}" data-cant="${Number(r.cantidad)}" data-un="${esc(r.mer_productos?.unidad ?? '')}">Corregir cantidad</button></td>
+    </tr>`;
+  }).join('');
+  $('c-tabla').innerHTML = `<table class="tarjetas-movil">
+    <thead><tr><th>Hora</th><th>Sucursal</th><th>Producto</th><th>Tipo</th><th class="num">Cantidad</th><th>Motivo</th><th></th></tr></thead>
+    <tbody>${filas}</tbody>
+  </table>`;
+}
+
+$('ir-correcciones').addEventListener('click', e => {
+  e.preventDefault();
+  cerrarMenuMovil();
+  mostrarVista('correcciones');
+  $('titulo').textContent = 'Corregir registros';
+  cargarCorrecciones();
+});
+$('c-fecha').addEventListener('change', cargarCorrecciones);
+$('c-suc').addEventListener('change', cargarCorrecciones);
 
 // ---------- Gerencia / administrador: tablero (solo lectura, valorado a costo)
 const fmtDiaChile = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -602,8 +670,10 @@ async function iniciarGerencia() {
   $('grupo-admin').hidden = false;
   $('ir-tablero').hidden = false;
   $('ir-reportes').hidden = false;
+  $('ir-correcciones').hidden = perfil.rol !== 'admin';
   $('ir-registro').hidden = true;
   $('ir-hoy').hidden = true;
+  if (perfil.rol === 'admin') await prepararCorrecciones();
   await cargarTablero();
 }
 
