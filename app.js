@@ -3,7 +3,7 @@
   'use strict';
   const L = window.L, DB = window.DB;
   // Versión de esta página. Al publicar cambios: subir este número, el de version.json y el ?v= de index.html.
-  const VERSION = '2026.12.04.1';
+  const VERSION = '2026.12.04.2';
   const S = { perfil: null, personas: [], fecha: L.hoyChile(), suc: 'TODAS', planSuc: null, planDia: null, quincena: null, pagoSel: null, conc: null, concTab: 0 };
 
   // ================================================================== utilidades
@@ -444,7 +444,8 @@
       return '<button type="button" class="dia-btn" data-acc="dia" data-f="' + d.fecha + '" aria-pressed="' + (d.fecha === S.planDia) + '"><span><b>' + esc(L.diaSemana(d.fecha)) + ' ' + L.fechaTxt(d.fecha) + '</b><small>' + esc(d.nombre || '') + (d.fecha < hoy() && pend ? ' · ' + pend + ' por confirmar' : '') + '</small></span>' + est(c.asign + ' de ' + c.pedida, tipo) + '</button>';
     }).join('');
 
-    const filas = delDia.map((p) => {
+    // activos arriba; quitados (cancelados) al final, bajo los libres
+    const filaPlan = (p) => {
       const tipo = { 'PLANIFICADO': p.fecha <= hoy() ? 'aviso' : 'info', 'ASISTIÓ': 'ok', 'NO ASISTIÓ': 'mal', 'CANCELADO': 'neu' }[p.estado];
       const txt = p.estado === 'PLANIFICADO' ? (p.fecha <= hoy() ? 'Por confirmar' : 'Asignado') : p.estado === 'ASISTIÓ' ? 'Asistió · turno N°' + p.turno_id : p.estado === 'NO ASISTIÓ' ? 'No asistió' : 'Cancelado';
       const acc = [];
@@ -453,7 +454,9 @@
         if (p.fecha >= hoy()) acc.push('<button class="btn chico" data-acc="editar" data-id="' + p.id + '">Editar</button><button class="btn chico peligro" data-acc="cancelar" data-id="' + p.id + '">Quitar</button>');
       }
       return '<tr><td class="fuerte" data-t="Persona">' + esc(p.nombre) + (p.motivo ? '<div class="nota">' + esc(p.motivo) + '</div>' : '') + '</td><td data-t="Horario">' + p.entrada + ' – ' + p.salida + '</td><td class="num" data-t="Pago">' + pesoV(p.total) + '</td><td data-t="Estado">' + est(txt, tipo) + '</td><td data-t="">' + '<div class="botones">' + acc.join('') + '</div></td></tr>';
-    }).join('');
+    };
+    const filas = delDia.filter((p) => p.estado !== 'CANCELADO').map(filaPlan).join('');
+    const filasCanc = delDia.filter((p) => p.estado === 'CANCELADO').map(filaPlan).join('');
     const libres = cob ? Math.max(cob.pedida - delDia.filter((p) => p.estado !== 'CANCELADO').length, 0) : 0;
     const filasLibres = Array.from({ length: libres }, () => '<tr><td class="gris" data-t="Persona">Sin asignar</td><td class="gris" data-t="Horario">—</td><td class="num gris" data-t="Pago">—</td><td data-t="Estado">' + est('Libre', 'neu') + '</td><td></td></tr>').join('');
     const pct = cob && cob.pedida ? Math.min(100, Math.round(100 * cob.asign / cob.pedida)) : 0;
@@ -466,7 +469,7 @@
         est(cob.asign + ' de ' + cob.pedida + ' cubiertos', cob.asign >= cob.pedida ? 'ok' : 'aviso') +
         (puede && dia.fecha <= hoy() && delDia.filter((p) => p.estado === 'PLANIFICADO').length > 1 ? '<button class="btn chico pri" data-acc="todos">Asistieron todos</button>' : '') + '</div>' +
         '<div class="progreso"><div style="width:' + pct + '%;background:' + (cob.asign >= cob.pedida ? '#1F7A4A' : '#D99A00') + '"></div></div>' +
-        '<div class="tabla-caja"><table class="tarjetas-movil"><thead><tr><th>Persona</th><th>Horario</th><th class="num">Pago</th><th>Estado</th><th><span class="sr">Acciones</span></th></tr></thead><tbody>' + filas + filasLibres + '</tbody></table></div>' +
+        '<div class="tabla-caja"><table class="tarjetas-movil"><thead><tr><th>Persona</th><th>Horario</th><th class="num">Pago</th><th>Estado</th><th><span class="sr">Acciones</span></th></tr></thead><tbody>' + filas + filasLibres + filasCanc + '</tbody></table></div>' +
         (puede && dia.fecha >= hoy() ? '<form id="f-plan" class="campos-auto ayuda" autocomplete="off"><label class="campo" style="grid-column:1/-1">Asignar persona<input name="nombre" required placeholder="Nombre o RUT"></label><div class="sugerencias oculto" id="sug" style="grid-column:1/-1"></div>' +
           '<label class="campo">Función<select name="funcion" required><option value="">Elegir…</option>' + opciones(L.FUNCIONES, '') + '</select></label>' +
           '<label class="campo">Entrada<input name="entrada" type="time" required value="09:00"></label><label class="campo">Salida<input name="salida" type="time" required value="15:00"></label>' +
