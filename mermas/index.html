@@ -285,6 +285,7 @@ const dato = v => (v === null || v === undefined || v === '') ? '—' : esc(v);
 let usuarioId = null;
 let perfil = null;
 let productoElegido = null;
+let cantidadSugerida = null;
 let avisoTimer = null;
 let datosTablero = null;
 let tituloSucursal = 'Mermas';
@@ -376,6 +377,8 @@ async function buscar(e) {
   // Código de balanza: 2 + PLU (5 dígitos) + peso o precio + dígito verificador.
   // Ej: 2500647001500 → PLU 647. El peso/precio del código no se usa aquí.
   const pluBalanza = /^2\d{12}$/.test(limpio) ? String(parseInt(limpio.slice(2, 7), 10)) : null;
+  // Los últimos 5 dígitos son la cantidad x 1.000 (00150 = 0,150 kg; 01000 = 1 unidad).
+  cantidadSugerida = pluBalanza ? Number(limpio.slice(7, 12)) / 1000 : null;
 
   // Búsqueda por PLU o nombre (sin costos).
   const { data: porNombre, error } = await sb.from('mer_productos')
@@ -468,7 +471,8 @@ function elegir(p) {
   const kg = p.unidad === 'KG';
   $('cantidad').step = kg ? '0.01' : '1';
   $('cantidad').min = kg ? '0.01' : '1';
-  $('cantidad').value = '';
+  $('cantidad').value = (cantidadSugerida > 0) ? cantidadSugerida : '';
+  cantidadSugerida = null;
   $('motivo').value = '';
   $('error-registro').hidden = true;
   $('form-registro').hidden = false;
@@ -543,13 +547,37 @@ async function cargarHoy() {
       <td data-t="Tipo">${esc(r.mer_tipos?.categoria)}: ${esc(r.mer_tipos?.nombre)}</td>
       <td class="num" data-t="Cantidad">${cant}</td>
       <td class="gris" data-t="Motivo">${esc(r.motivo ?? '')}</td>
+      <td data-t=""><button class="btn" type="button" data-corregir="${r.id}" data-cant="${Number(r.cantidad)}" data-un="${esc(r.mer_productos?.unidad ?? '')}">Corregir cantidad</button></td>
     </tr>`;
   }).join('');
   $('hoy').innerHTML = `<table class="tarjetas-movil">
-    <thead><tr><th>Hora</th><th>Producto</th><th>Tipo</th><th class="num">Cantidad</th><th>Motivo</th></tr></thead>
+    <thead><tr><th>Hora</th><th>Producto</th><th>Tipo</th><th class="num">Cantidad</th><th>Motivo</th><th></th></tr></thead>
     <tbody>${filas}</tbody>
   </table>`;
 }
+
+// Corrige la cantidad de un registro de hoy (la regla la valida la base de datos).
+$('hoy').addEventListener('click', async e => {
+  const b = e.target.closest('[data-corregir]');
+  if (!b) return;
+  const actual = Number(b.dataset.cant);
+  const esKg = b.dataset.un === 'KG';
+  const entrada = prompt(`Cantidad correcta (${esKg ? 'kg' : 'unidades'}). Cantidad actual: ${actual}`, String(actual));
+  if (entrada === null) return;
+
+  let nueva = Number(String(entrada).trim().replace(',', '.'));
+  if (!(nueva > 0)) { mostrarMensaje('La cantidad debe ser mayor que cero.', true); return; }
+  if (!esKg && !Number.isInteger(nueva)) { mostrarMensaje('Los productos por unidad se registran en números enteros.', true); return; }
+  nueva = esKg ? Math.round(nueva * 100) / 100 : nueva;
+
+  b.disabled = true;
+  const { error } = await sb.rpc('mer_corregir_cantidad', { p_id: Number(b.dataset.corregir), p_cantidad: nueva });
+  b.disabled = false;
+  if (error) { mostrarMensaje('No se pudo corregir: ' + (error.message || 'error desconocido'), true); return; }
+
+  mostrarMensaje('Cantidad corregida.');
+  await cargarHoy();
+});
 
 // ---------- Gerencia / administrador: tablero (solo lectura, valorado a costo)
 const fmtDiaChile = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit' });
