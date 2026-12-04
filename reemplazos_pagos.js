@@ -8,10 +8,8 @@
   // La tabla no tiene claves foráneas hacia personas ni vac_solicitudes (ver el SQL): se cruza aquí.
   async function cargar(sb) {
     const pagos = await tabla(sb.from('vac_reemplazo_pagos').select('*').order('fecha'));
-    const dias = await tabla(sb.from('vac_reemplazos').select('id,solicitud_id,fecha,persona_id,valor_dia,asistio').eq('tipo', 'PARTTIME').order('fecha'));
-    const perList = await tabla(sb.from('personas').select('id,nombre').order('nombre'));
-    const pids = [...new Set([...pagos, ...dias].map((p) => p.persona_id).filter(Boolean))];
-    const sids = [...new Set([...pagos, ...dias].map((p) => p.solicitud_id))];
+    const pids = [...new Set(pagos.map((p) => p.persona_id))];
+    const sids = [...new Set(pagos.map((p) => p.solicitud_id))];
     const [pers, sols] = await Promise.all([
       pids.length ? tabla(sb.from('personas').select('id,nombre').in('id', pids)) : [],
       sids.length ? tabla(sb.from('vac_solicitudes').select('id,local,personal_id').in('id', sids)) : []
@@ -21,7 +19,7 @@
     const nombreP = {}; pers.forEach((x) => { nombreP[x.id] = x.nombre; });
     const nombreV = {}; personal.forEach((x) => { nombreV[x.id] = x.nombre; });
     const solMap = {}; sols.forEach((s) => { solMap[s.id] = { local: s.local, sale: nombreV[s.personal_id] || '—' }; });
-    return { pagos, dias, perList, reemplazante: (id) => nombreP[id] || '—', solicitud: (id) => solMap[id] || { local: '—', sale: '—' } };
+    return { pagos, reemplazante: (id) => nombreP[id] || '—', solicitud: (id) => solMap[id] || { local: '—', sale: '—' } };
   }
 
   // agrupa por reemplazante + solicitud (un reemplazo completo)
@@ -61,9 +59,7 @@
 
     const pintar = () => {
       const gs = grupos(st.datos);
-      const persona = st.persona || '';
-      const porPersona = persona ? gs.filter((g) => String(g.persona_id) === persona) : gs;
-      const vis = st.filtro === 'pend' ? porPersona.filter((g) => g.porAbonar !== 0) : porPersona;
+      const vis = st.filtro === 'pend' ? gs.filter((g) => g.porAbonar !== 0) : gs;
       const totPend = gs.reduce((s, g) => s + g.porAbonar, 0);
       const totAb = gs.reduce((s, g) => s + g.ab, 0);
       const cabeza = '<tr><th>Reemplazante</th><th>Reemplaza a</th><th>Local</th><th>Período</th><th class="num">Días</th><th class="num">Por abonar</th><th class="num">Abonado</th><th></th></tr>';
@@ -83,14 +79,13 @@
         '<div class="tarjeta"><span>Por abonar</span><span class="cifra">' + peso(totPend) + '</span><small>pendiente y ajustes</small></div>' +
         '<div class="tarjeta"><span>Abonado</span><span class="cifra">' + peso(totAb) + '</span><small>ya pagado</small></div>' +
         '<div class="tarjeta"><span>Reemplazos</span><span class="cifra">' + gs.length + '</span><small>en total</small></div></div>' +
-        '<div class="caja"><div class="botones"><label class="campo">Reemplazante<select id="re-persona"><option value="">Todos</option>' + st.datos.perList.filter((x) => st.datos.dias.some((d) => d.persona_id === x.id) || st.datos.pagos.some((p) => p.persona_id === x.id)).map((x) => '<option value="' + x.id + '"' + (String(x.id) === (st.persona || '') ? ' selected' : '') + '>' + esc(x.nombre) + '</option>').join('') + '</select></label><label class="campo">Mostrar<select id="re-filtro"><option value="pend"' + (st.filtro === 'pend' ? ' selected' : '') + '>Solo por abonar</option><option value="todos"' + (st.filtro === 'todos' ? ' selected' : '') + '>Todos</option></select></label>' +
+        '<div class="caja"><div class="botones"><label class="campo">Mostrar<select id="re-filtro"><option value="pend"' + (st.filtro === 'pend' ? ' selected' : '') + '>Solo por abonar</option><option value="todos"' + (st.filtro === 'todos' ? ' selected' : '') + '>Todos</option></select></label>' +
         '<button class="btn" type="button" id="re-recargar">Recargar</button></div>' +
         (vis.length ? '<div class="tabla-wrap"><table><thead>' + cabeza + '</thead><tbody>' + filas + '</tbody></table></div>' : '<p class="nota">No hay reemplazos con pagos pendientes.</p>') +
         (puedeAbonar ? '' : '<p class="nota">Solo administración o gerencia de Vacaciones registran los abonos.</p>') +
         '</div></section>';
 
       $('#re-filtro').onchange = (e) => { st.filtro = e.target.value; pintar(); };
-      $('#re-persona').onchange = (e) => { st.persona = e.target.value; pintar(); };
       $('#re-recargar').onclick = () => recargar();
       v.querySelectorAll('[data-abonar]').forEach((b) => { b.onclick = () => {
         const fila = v.querySelector('#ab-' + CSS.escape(b.dataset.abonar)); if (fila) { fila.hidden = false; fila.querySelector('input[name=fecha]').value = hoyIso(); fila.querySelector('input[name=fecha]').focus(); }
@@ -115,9 +110,7 @@
       try { st.datos = await cargar(sb); pintar(); } catch (e) { falla(e); v.innerHTML = cabecera('Vacaciones (reemplazos)', '') + '<section class="zona"><div class="caja"><p class="nota">No se pudieron leer los pagos: ' + esc(e.message) + '</p></div></section>'; }
     };
 
-    // siempre se leen los datos de nuevo al entrar, para ver los cambios hechos en Vacaciones
-    if (!st.datos) v.innerHTML = cabecera('Vacaciones (reemplazos)', 'Cargando…');
-    recargar();
+    if (st.datos) pintar(); else { v.innerHTML = cabecera('Vacaciones (reemplazos)', 'Cargando…'); recargar(); }
   }
 
   const $ = (s) => document.querySelector(s);

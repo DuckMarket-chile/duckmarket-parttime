@@ -3,7 +3,7 @@
   'use strict';
   const L = window.L, DB = window.DB;
   // Versión de esta página. Al publicar cambios: subir este número, el de version.json y el ?v= de index.html.
-  const VERSION = '2026.12.02.11';
+  const VERSION = '2026.12.04.1';
   const S = { perfil: null, personas: [], fecha: L.hoyChile(), suc: 'TODAS', planSuc: null, planDia: null, quincena: null, pagoSel: null, conc: null, concTab: 0 };
 
   // ================================================================== utilidades
@@ -61,7 +61,7 @@
     calidad: '<path d="M9 11l3 3 8-8"></path><path d="M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2h9"></path>',
     usuarios: '<rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 018 0v4"></path>',
     buscar: '<circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.3-4.3"></path>',
-    respaldo: '<path d="M12 3v12M7 10l5 5 5-5M4 21h16"></path>', 'vac-publicar': '<path d="M12 19V5M5 12l7-7 7 7"></path>', 'vac-resumen': '<rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 10h18M8 2v4M16 2v4"></path>', 'vac-calendario': '<rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 10h18M8 2v4M16 2v4"></path>', 'vac-general': '<rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 10h18M8 2v4M16 2v4"></path>', 'vac-solicitud': '<rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 10h18M8 2v4M16 2v4"></path>', 'vac-aprobacion': '<rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 10h18M8 2v4M16 2v4"></path>', 'vac-reportes': '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path>', 'vac-reemplazos': '<path d="M7 16V4M3 8l4-4 4 4M17 8v12M13 16l4 4 4-4"></path>', 'vac-asistencia': '<path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"></path>', 'vac-comprobantes': '<path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"></path><path d="M14 2v6h6"></path>'
+    respaldo: '<path d="M12 3v12M7 10l5 5 5-5M4 21h16"></path>', 'vac-publicar': '<path d="M12 19V5M5 12l7-7 7 7"></path>', 'vac-resumen': '<rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 10h18M8 2v4M16 2v4"></path>', 'vac-calendario': '<rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 10h18M8 2v4M16 2v4"></path>', 'vac-general': '<rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 10h18M8 2v4M16 2v4"></path>', 'vac-solicitud': '<rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 10h18M8 2v4M16 2v4"></path>', 'vac-aprobacion': '<rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 10h18M8 2v4M16 2v4"></path>', 'vac-reportes': '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path>', 'vac-reemplazos': '<path d="M7 16V4M3 8l4-4 4 4M17 8v12M13 16l4 4 4-4"></path>', 'vac-comprobantes': '<path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"></path><path d="M14 2v6h6"></path>'
   };
   const icono = (n, t) => '<svg aria-hidden="true" width="' + (t || 18) + '" height="' + (t || 18) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICO[n] + '</svg>';
   const est = (txt, tipo) => '<span class="est ' + tipo + '">' + esc(txt) + '</span>';
@@ -175,7 +175,7 @@
     { id: 'buscar', txt: 'Buscar persona', ve: () => true },
     { id: 'pagos', txt: 'Pagos quincenales', ve: () => tiene('Pagos') },
     { id: 'pagoslocal', txt: 'Pagos de mi local', ve: () => tiene('VerPagosLocal') && !tiene('Pagos') },
-    { id: 'reem-pagos', txt: 'Vacaciones (reemplazos)', ve: () => tiene('Pagos') || !!S.perfil.admin || VACDIR() || (!!S.vacAcceso && S.vacAcceso.rol === 'encargado') },
+    { id: 'reem-pagos', txt: 'Vacaciones (reemplazos)', ve: () => tiene('Pagos') || !!S.perfil.admin || VACDIR() },
     { id: 'conciliacion', txt: 'Conciliar Mercado Pago', ve: () => tiene('Conciliar') },
     { grupo: 'ADMINISTRACIÓN' },
     { id: 'dias', txt: 'Días a planificar', ve: () => tiene('DiasPlan') },
@@ -193,7 +193,6 @@
     { id: 'vac-solicitud', txt: 'Nueva solicitud', ve: () => !!S.vacAcceso && !!S.vacPublicado },
     { id: 'vac-aprobacion', txt: 'Aprobaciones', ve: () => !!S.vacAcceso && VACDIR() },
     { id: 'vac-reemplazos', txt: 'Reemplazos', ve: () => !!S.vacAcceso },
-    { id: 'vac-asistencia', txt: 'Asistencia reemplazos', ve: () => !!S.vacAcceso },
     { id: 'vac-reportes', txt: 'Reportes', ve: () => !!S.vacAcceso && !!S.vacPublicado },
     { id: 'vac-comprobantes', txt: 'Comprobantes', ve: () => !!S.vacAcceso && VACDIR() }
   ];
@@ -1181,9 +1180,16 @@
     const enQ1 = dAct <= 15;
     const sigD = enQ1 ? mes + '-16' : nAy + '-' + pad2(nAm) + '-01';
     const sigH = enQ1 ? mes + '-' + pad2(ultDia(ay, am)) : nAy + '-' + pad2(nAm) + '-15';
+    // lo planificado desde hoy hasta el fin de la próxima quincena (incluye lo que queda de la quincena en curso)
+    const finActual = enQ1 ? mes + '-15' : mes + '-' + pad2(ultDia(ay, am));
     const [tAct, tPrev, planes] = await Promise.all([
       DB.turnos({ desde: mes + '-01', hasta: h }), DB.turnos({ desde: pMes + '-01', hasta: pMes + '-' + pad2(dPrev) }),
-      DB.plan({ desde: sigD, hasta: sigH }).catch(() => []) ]);
+      DB.plan({ desde: h, hasta: sigH }).catch(() => []) ]);
+    // solo lo pendiente: planificado y aún no cumplido (cuando pasa el día o se confirma, sale del recuadro)
+    const pendPlan = planes.filter((p) => p.estado === 'PLANIFICADO' && p.fecha >= h);
+    const pendActual = pendPlan.filter((p) => p.fecha <= finActual);
+    const pendSig = pendPlan.filter((p) => p.fecha > finActual);
+    const sumPend = (lista) => lista.reduce((a, p) => a + Number(p.total), 0);
     const gasto = (lista, s) => lista.filter((t) => !s || t.sucursal === s).reduce((a, t) => a + Number(t.total), 0);
     // part-time del mes: turnos y pagos, de mayor a menor
     // panaderos: sus pagos van aparte (igual que en Reportes)
@@ -1278,7 +1284,7 @@
       '<div class="tarjeta" style="background:#F1F5F9;border-color:#CBD5E1;box-shadow:none"><span>Mes anterior completo</span><span class="cifra">' + pesoV(sumPrevFull) + '</span><small>' + esc('del 1 al ' + ultDia(pAy, pAm) + ' de ' + L.MESES[pAm - 1] + ' · ' + turnosFull.length + ' turnos') + '</small></div>' +
       tarjeta('Part-time este mes', pesoV(parAct), varTxt(parAct, parPrev) + ' (' + pesoV(parPrev) + ')') +
       tarjeta('Panadería este mes', pesoV(panAct), varTxt(panAct, panPrev) + ' (' + pesoV(panPrev) + ')') +
-      tarjeta('Planificado próxima quincena', pesoV(sumPlan), planes.length + ' turnos planificados', true) +
+      tarjeta('Planificado por cumplir', pesoV(sumPend(pendPlan)), pendActual.length + ' en esta quincena (' + pesoV(sumPend(pendActual)) + ') · ' + pendSig.length + ' en la próxima (' + pesoV(sumPend(pendSig)) + ')', true) +
       tarjeta('Locales en rojo', String(rojos), rojos ? 'más de 15% sobre el mes anterior' : 'ninguno', false) +
       '</section>' +
       '<section class="caja" style="margin-top:14px"><h2>Gasto por local</h2>' +
@@ -1532,7 +1538,7 @@
     buscar: (v) => vistaBuscar(v),
     'vac-resumen': (v) => window.VAC.vista(v, 'resumen'), 'vac-calendario': (v) => window.VAC.vista(v, 'local'),
     'vac-general': (v) => window.VAC.vista(v, 'general'), 'vac-solicitud': (v) => window.VAC.vista(v, 'solicitud'),
-    'vac-aprobacion': (v) => window.VAC.vista(v, 'aprobacion'), 'vac-reportes': (v) => window.VAC.vista(v, 'reportes'), 'vac-reemplazos': (v) => window.VAC.vista(v, 'reemplazos'), 'vac-asistencia': (v) => window.VAC.vista(v, 'asistencia'),
+    'vac-aprobacion': (v) => window.VAC.vista(v, 'aprobacion'), 'vac-reportes': (v) => window.VAC.vista(v, 'reportes'), 'vac-reemplazos': (v) => window.VAC.vista(v, 'reemplazos'),
     'vac-comprobantes': (v) => window.VAC.vista(v, 'comprobantes'), 'vac-publicar': (v) => window.VAC.vistaPublicar(v), respaldo: (v) => vistaRespaldo(v) };
 
   // ================================================================== respaldo de datos (solo administración)
