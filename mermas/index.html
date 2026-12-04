@@ -373,11 +373,15 @@ async function buscar(e) {
 
   const CAMPOS = 'id, plu, descripcion, unidad, departamento';
 
+  // Código de balanza: 2 + PLU (5 dígitos) + peso o precio + dígito verificador.
+  // Ej: 2500647001500 → PLU 647. El peso/precio del código no se usa aquí.
+  const pluBalanza = /^2\d{12}$/.test(limpio) ? String(parseInt(limpio.slice(2, 7), 10)) : null;
+
   // Búsqueda por PLU o nombre (sin costos).
   const { data: porNombre, error } = await sb.from('mer_productos')
     .select(CAMPOS)
     .eq('activo', true)
-    .or(`plu.eq.${limpio},descripcion.ilike.*${limpio}*`)
+    .or(`plu.eq.${pluBalanza ?? limpio},descripcion.ilike.*${limpio}*`)
     .order('descripcion')
     .limit(20);
 
