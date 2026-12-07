@@ -151,15 +151,17 @@
     const meses = mesesConVacaciones(locs);
     if (!meses.length) { st.error = 'No hay vacaciones pedidas en los meses disponibles.'; render(); return; }
     const titulo = locs.length > 1 ? 'Todas las sucursales' : locs[0];
-    const estilo = '<style>td.v{background:#cfe6dd}td.p{background:#f3e6b8}td.r{background:#dfe9f2}td.fds{background:#eef1f4}td.fer{background:#e9d7f0}' +
+    const estilo = '<style>*{-webkit-print-color-adjust:exact;print-color-adjust:exact}td.v,td.p{font-weight:bold;font-size:11px}td.v{background:#cfe6dd}td.p{background:#f3e6b8}td.r{background:#dfe9f2}td.fds{background:#eef1f4}td.fer{background:#e9d7f0}' +
       'table.vac-grilla{width:100%;border-collapse:collapse;font-size:9px}table.vac-grilla th,table.vac-grilla td{border:1px solid #c9d2dc;padding:0;text-align:center;height:22px}' +
       'table.vac-grilla td.vac-puesto{text-align:left;padding:3px 6px;white-space:nowrap;font-size:10px}table.vac-grilla th{font-weight:normal;background:#eef2f6}' +
       'td.vac-loc{background:#eef2f6;font-weight:bold}h3{margin:0 0 8px}</style>';
     const cuerpo = meses.map((mes, idx) => {
       const g = grilla(locs, mes.y, mes.m);
+      // cada día de vacaciones lleva una X (los colores de fondo pueden no imprimirse)
+      const marcado = g.html.replace(/<td class="(v|p)"( title="[^"]*")>[^<]*<\/td>/g, '<td class="$1"$2>X</td>');
       return '<div' + (idx < meses.length - 1 ? ' style="page-break-after:always"' : '') + '><h3>Vacaciones · ' + esc(titulo) + ' · ' + esc(mes.t) + '</h3>' +
-        '<table class="vac-grilla">' + g.html + '</table>' +
-        '<p style="font-size:10px;color:#5b6b7a">Verde: aprobada · Amarillo: pendiente · Azul: día de retorno · Gris: fin de semana · Morado: feriado</p></div>';
+        '<table class="vac-grilla">' + marcado + '</table>' +
+        '<p style="font-size:10px;color:#5b6b7a">X = día de vacaciones (sombreado verde: aprobada · amarillo: pendiente) · TR = día de retorno · Gris: fin de semana · Morado: feriado</p></div>';
     }).join('');
     imprimirAparte('Vacaciones · ' + titulo + ' · meses con vacaciones', estilo + cuerpo, false);
   }
