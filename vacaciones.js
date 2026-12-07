@@ -134,8 +134,34 @@
     const [y, m] = MESES[st.mes];
     const locs = localesVisibles();
     const g = grilla(locs, y, m);
-    return '<div class="vac-barra">' + selMes() + '<span class="vac-res">' + locs.length + ' locales · ' + g.pend + ' días pendientes</span></div>' +
+    return '<div class="vac-barra">' + selMes() + '<span class="vac-res">' + locs.length + ' locales · ' + g.pend + ' días pendientes</span>' +
+      '<button class="btn chico" data-acc="general-pdf">Imprimir / PDF (meses con vacaciones)</button></div>' +
       '<div class="vac-cal"><table class="vac-grilla">' + g.html + '</table></div>' + leyenda;
+  }
+  // meses (de los disponibles) en que haya al menos una solicitud no rechazada que los toque
+  function mesesConVacaciones(locs) {
+    return MESES.map((mm) => ({ y: mm[0], m: mm[1], t: mm[2] })).filter((mes) => {
+      const ini = new Date(mes.y, mes.m, 1), fin = new Date(mes.y, mes.m + 1, 0);
+      return st.sol.some((s) => s.estado !== 'rechazada' && locs.indexOf(s.local) >= 0 && dDe(s.fin) >= ini && dDe(s.inicio) <= fin);
+    });
+  }
+  // una hoja por mes con vacaciones pedidas, todos los locales visibles, lista para imprimir o guardar como PDF
+  function imprimirGeneral() {
+    const locs = localesVisibles();
+    const meses = mesesConVacaciones(locs);
+    if (!meses.length) { st.error = 'No hay vacaciones pedidas en los meses disponibles.'; render(); return; }
+    const titulo = locs.length > 1 ? 'Todas las sucursales' : locs[0];
+    const estilo = '<style>td.v{background:#cfe6dd}td.p{background:#f3e6b8}td.r{background:#dfe9f2}td.fds{background:#eef1f4}td.fer{background:#e9d7f0}' +
+      'table.vac-grilla{width:100%;border-collapse:collapse;font-size:9px}table.vac-grilla th,table.vac-grilla td{border:1px solid #c9d2dc;padding:0;text-align:center;height:22px}' +
+      'table.vac-grilla td.vac-puesto{text-align:left;padding:3px 6px;white-space:nowrap;font-size:10px}table.vac-grilla th{font-weight:normal;background:#eef2f6}' +
+      'td.vac-loc{background:#eef2f6;font-weight:bold}h3{margin:0 0 8px}</style>';
+    const cuerpo = meses.map((mes, idx) => {
+      const g = grilla(locs, mes.y, mes.m);
+      return '<div' + (idx < meses.length - 1 ? ' style="page-break-after:always"' : '') + '><h3>Vacaciones · ' + esc(titulo) + ' · ' + esc(mes.t) + '</h3>' +
+        '<table class="vac-grilla">' + g.html + '</table>' +
+        '<p style="font-size:10px;color:#5b6b7a">Verde: aprobada · Amarillo: pendiente · Azul: día de retorno · Gris: fin de semana · Morado: feriado</p></div>';
+    }).join('');
+    imprimirAparte('Vacaciones · ' + titulo + ' · meses con vacaciones', estilo + cuerpo, false);
   }
 
   // ================================================================== solicitud
@@ -498,6 +524,7 @@
     try {
       if (acc === 'tab') { st.tab = b.dataset.tab; render(); return; }
       if (acc === 'rep-excel') { exportarReporte(); return; }
+      if (acc === 'general-pdf') { imprimirGeneral(); return; }
       if (acc === 'comp-ver') { st.comp = Number(b.dataset.id); render(); return; }
       if (acc === 'comp-volver') { st.comp = null; render(); return; }
       if (acc === 'reem-abrir') {
