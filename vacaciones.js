@@ -92,7 +92,7 @@
     let vac = 0, pend = 0;
     locales.forEach((loc) => {
       if (locales.length > 1) h += '<tr><td class="vac-puesto vac-loc" colspan="' + (n + 1) + '">' + esc(loc) + '</td></tr>';
-      const personas = st.personal.filter((x) => x.local === loc && x.activo !== false)
+      const personas = st.personal.filter((x) => (loc === TODAS || x.local === loc) && x.activo !== false)
         .sort((u, v2) => (u.puesto || 'zzz').localeCompare(v2.puesto || 'zzz') || u.nombre.localeCompare(v2.nombre));
       personas.forEach((per) => {
         const sols = st.sol.filter((x) => x.personal_id === per.id && x.estado !== 'rechazada')
@@ -350,7 +350,8 @@
 
   // ================================================================== reportes
   const CORTO_DIA = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-  function localesRep() { return esDirectivo() ? LOCALES.slice() : [st.acceso.local]; }
+  function localesRep() { return esDirectivo() ? ['TODAS'].concat(LOCALES) : [st.acceso.local]; }
+  const TODAS = 'TODAS';
   // semanas (lunes a domingo) que tocan el mes elegido
   function semanasDelMes(y, m) {
     const primero = new Date(y, m, 1), ultimo = new Date(y, m + 1, 0), out = [];
@@ -360,7 +361,7 @@
   }
   // solicitudes del reporte (local y estado elegidos), con nombre de la persona
   function solsReporte(loc, estado) {
-    return st.sol.filter((s2) => s2.local === loc && (estado === 'todas' ? s2.estado !== 'rechazada' : s2.estado === 'aprobada'))
+    return st.sol.filter((s2) => (loc === TODAS || s2.local === loc) && (estado === 'todas' ? s2.estado !== 'rechazada' : estado === 'pendientes' ? s2.estado === 'pendiente' : s2.estado === 'aprobada'))
       .sort((u, v2) => u.inicio.localeCompare(v2.inicio));
   }
   function vistaReportes() {
@@ -374,10 +375,10 @@
     const selLoc = locs.length > 1 ? '<select id="rep-loc">' + locs.map((l) => '<option' + (l === r.local ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>' : '<span class="vac-tag">' + esc(r.local) + '</span>';
     const selMes = '<select id="rep-mes">' + MESES.map((mm, i) => '<option value="' + i + '"' + (i === r.mes ? ' selected' : '') + '>' + mm[2] + '</option>').join('') + '</select>';
     const selVista = '<select id="rep-vista">' + [['mensual', 'Mensual'], ['semanal', 'Semanal'], ['listado', 'Listado completo'], ['reemplazos', 'Reemplazos por persona que sale'], ['reemdia', 'Reemplazos por día (detalle)'], ['reemnombre', 'Reemplazos por nombre'], ['calreem', 'Calendario de reemplazos'], ['saldos', 'Saldos del personal']].map(([k, t]) => '<option value="' + k + '"' + (r.vista === k ? ' selected' : '') + '>' + t + '</option>').join('') + '</select>';
-    const selEst = '<select id="rep-estado">' + [['aprobada', 'Solo aprobadas'], ['todas', 'Todas (pendientes incluidas)']].map(([k, t]) => '<option value="' + k + '"' + (r.estado === k ? ' selected' : '') + '>' + t + '</option>').join('') + '</select>';
+    const selEst = '<select id="rep-estado">' + [['aprobada', 'Solo aprobadas'], ['pendientes', 'Solo pendientes de aprobación'], ['todas', 'Todas (pendientes incluidas)']].map(([k, t]) => '<option value="' + k + '"' + (r.estado === k ? ' selected' : '') + '>' + t + '</option>').join('') + '</select>';
     const barra = '<div class="vac-barra vac-no-imprimir">' + selLoc + selMes + selVista + selEst +
       '<button type="button" class="btn" data-acc="rep-excel">Exportar a Excel</button><button type="button" class="btn" data-acc="rep-imprimir">Imprimir / PDF</button></div>';
-    const titulo = '<h3 class="vac-sub">Vacaciones · ' + esc(r.local) + ' · ' + (r.vista === 'saldos' ? 'saldos del personal al ' + hoyCorto() : r.vista === 'listado' ? 'listado completo' : MESES[r.mes][2]) + '</h3>';
+    const titulo = '<h3 class="vac-sub">Vacaciones · ' + esc(r.local === TODAS ? 'Todas las sucursales' : r.local) + ' · ' + (r.vista === 'saldos' ? 'saldos del personal al ' + hoyCorto() : r.vista === 'listado' ? 'listado completo' : MESES[r.mes][2]) + '</h3>';
     const { cabecera, filas } = datosReporte();
     let tabla = '';
     if (!filas.length) tabla = '<p class="vac-nota">No hay datos para este reporte.</p>';
@@ -392,7 +393,7 @@
     const nom = (s2) => (st.personal.find((p) => p.id === s2.personal_id) || {}).nombre || '';
     if (r.vista === 'saldos') {
       const f2 = (d) => d ? dDe(d).toLocaleDateString('es-CL') : '—';
-      const personas = st.personal.filter((x) => x.local === loc && x.activo !== false).sort((u, v2) => u.nombre.localeCompare(v2.nombre));
+      const personas = st.personal.filter((x) => (loc === TODAS || x.local === loc) && x.activo !== false).sort((u, v2) => u.nombre.localeCompare(v2.nombre));
       return { cabecera: ['Persona', 'Fecha de ingreso', 'Período que se descuenta', 'Días para programar', 'Saldo acumulado', 'Saldo al'],
         filas: personas.map((x) => [x.nombre, f2(x.fecha_ingreso),
           x.periodo_inicio ? f2(x.periodo_inicio) + ' al ' + f2(x.periodo_fin) : '—',
@@ -423,7 +424,7 @@
     if (r.vista === 'calreem') {
       const [yy, mm] = MESES[r.mes];
       const dias = new Date(yy, mm + 1, 0).getDate();
-      const todos = localesRep().reduce((acc, l) => acc.concat(solsReporte(l, r.estado)), []);
+      const todos = localesRep().filter((l) => l !== TODAS).reduce((acc, l) => acc.concat(solsReporte(l, r.estado)), []);
       const lst = reemsMes(todos);
       const nombres = [...new Set(lst.map(reemNombre))].sort((a, b) => a.localeCompare(b));
       const cab = ['Reemplazante'].concat(Array.from({ length: dias }, (_, i) => String(i + 1)));
@@ -452,14 +453,16 @@
     }
     const f = (d) => dDe(d).toLocaleDateString('es-CL');
     if (r.vista === 'listado') {
-      return { cabecera: ['Persona', 'Inicio', 'Fin', 'Días', 'Retorno', 'Estado'],
-        filas: sols.map((s2) => [nom(s2), f(s2.inicio), f(s2.fin), String(s2.dias), f(s2.retorno), s2.estado]) };
+      const cab = loc === TODAS ? ['Sucursal', 'Persona', 'Inicio', 'Fin', 'Días', 'Retorno', 'Estado'] : ['Persona', 'Inicio', 'Fin', 'Días', 'Retorno', 'Estado'];
+      return { cabecera: cab,
+        filas: sols.map((s2) => (loc === TODAS ? [s2.local] : []).concat([nom(s2), f(s2.inicio), f(s2.fin), String(s2.dias), f(s2.retorno), s2.estado])) };
     }
     const [y, m] = MESES[r.mes];
     if (r.vista === 'mensual') {
       const en = sols.filter((s2) => dDe(s2.fin) >= new Date(y, m, 1) && dDe(s2.inicio) <= new Date(y, m + 1, 0));
-      return { cabecera: ['Persona', 'Inicio', 'Fin', 'Días', 'Retorno', 'Estado'],
-        filas: en.map((s2) => [nom(s2), f(s2.inicio), f(s2.fin), String(s2.dias), f(s2.retorno), s2.estado]) };
+      const cab = loc === TODAS ? ['Sucursal', 'Persona', 'Inicio', 'Fin', 'Días', 'Retorno', 'Estado'] : ['Persona', 'Inicio', 'Fin', 'Días', 'Retorno', 'Estado'];
+      return { cabecera: cab,
+        filas: en.map((s2) => (loc === TODAS ? [s2.local] : []).concat([nom(s2), f(s2.inicio), f(s2.fin), String(s2.dias), f(s2.retorno), s2.estado])) };
     }
     // semanal: cada semana (lunes a domingo) con quién está de vacaciones
     return { cabecera: ['Semana', 'Personas de vacaciones', 'Cantidad'],
@@ -495,7 +498,7 @@
   const PESTANAS = [['resumen', 'Resumen'], ['local', 'Calendario por local'], ['general', 'Vista general'], ['solicitud', 'Nueva solicitud'], ['aprobacion', 'Aprobaciones'], ['reportes', 'Reportes'], ['comprobantes', 'Comprobantes']];
   function render() {
     const v = st.v; if (!v) return;
-    const contenido = st.tab === 'comprobantes' ? vistaComprobantes() : st.tab === 'resumen' ? vistaResumen() : st.tab === 'local' ? vistaLocal() : st.tab === 'general' ? vistaGeneral() : st.tab === 'solicitud' ? vistaSolicitud() : st.tab === 'reportes' ? vistaReportes() : st.tab === 'reemplazos' ? vistaReemplazos() : vistaAprobacion();
+    const contenido = st.tab === 'comprobantes' ? vistaComprobantes() : st.tab === 'resumen' ? vistaResumen() : st.tab === 'local' ? vistaLocal() : st.tab === 'general' ? vistaGeneral() : st.tab === 'solicitud' ? vistaSolicitud() : st.tab === 'reportes' ? vistaReportes() : st.tab === 'reemplazos' ? vistaReemplazos() : st.tab === 'asistencia' ? vistaAsistencia() : vistaAprobacion();
     // las secciones se eligen desde el menú lateral: aquí solo se muestra la sección y sus avisos
     v.innerHTML = (st.aviso ? '<p class="vac-ok">' + esc(st.aviso) + '</p>' : '') + (st.error ? '<p class="vac-error">' + esc(st.error) + '</p>' : '') +
       '<section class="zona">' + contenido + '</section>';
@@ -529,6 +532,24 @@
       if (acc === 'general-pdf') { imprimirGeneral(); return; }
       if (acc === 'comp-ver') { st.comp = Number(b.dataset.id); render(); return; }
       if (acc === 'comp-volver') { st.comp = null; render(); return; }
+      if (acc === 'asis-vino' || acc === 'asis-no' || acc === 'asis-cambio') {
+        const id = Number(b.dataset.id);
+        let upd;
+        if (acc === 'asis-vino') upd = { asistio: true };
+        else if (acc === 'asis-no') upd = { asistio: false };
+        else {
+          const sel = $('#asis-cam-' + id, st.v);
+          const nueva = sel && sel.value ? Number(sel.value) : null;
+          if (!nueva) throw new Error('Elige quién vino ese día.');
+          const x = (st.reemplazos || []).find((q) => q.id === id);
+          if (x && x.tipo === 'PARTTIME' && x.persona_id === nueva) throw new Error('Elige una persona distinta a la asignada.');
+          upd = { tipo: 'PARTTIME', persona_id: nueva, personal_id: null, nombre: null, rut: null, contrato_desde: null, contrato_hasta: null, asistio: true };
+        }
+        const r = await st.sb.from('vac_reemplazos').update(upd).eq('id', id);
+        if (r.error) throw new Error(r.error.message);
+        st.aviso = 'Asistencia guardada.';
+        await cargar(); render(); return;
+      }
       if (acc === 'reem-abrir') {
         const id = Number(b.dataset.id);
         if (st.reemAbierta === id) { st.reemAbierta = null; render(); return; }
@@ -796,10 +817,48 @@
         campo('Contrato hasta', 'CONTRATADO', '<input type="date" data-campo="hasta" min="' + esc(ex && ex.tipo === 'CONTRATADO' ? ex.contrato_desde : '') + '" value="' + esc(ex && ex.tipo === 'CONTRATADO' ? ex.contrato_hasta : '') + '">') +
         campo('Entrada' + nota, '', '<input type="time" data-campo="entrada" value="' + esc(ent) + '">') +
         campo('Salida' + nota, '', '<input type="time" data-campo="salida" value="' + esc(sal) + '">') +
+        campo('Valor del día ($)' + (tipo === 'PARTTIME' ? '' : ' (opcional)'), '', '<input type="number" min="0" step="1" data-campo="valor" value="' + esc(ex && ex.valor_dia != null ? String(ex.valor_dia) : '') + '">') +
         '</div>';
     }).join('');
     return '<div id="reem-form" style="margin-top:12px"><p class="vac-nota">Hay que asignar reemplazo a <b>todas</b> las jornadas (' + dias.length + ' días). ' + (rotativo ? 'El horario por defecto sale del bloque de mañana o tarde que elijas arriba; cámbialo si corresponde.' : 'El horario por defecto es el último turno de ' + esc(nombrePersona(s.personal_id)) + ' para ese día de la semana; cámbialo si corresponde.') + '</p>' + selBloque +
       filas + '<div style="margin-top:12px"><button type="button" class="btn ama" data-acc="reem-guardar">Guardar reemplazos</button></div></div>';
+  }
+  // asistencia de los reemplazos: apartado propio (no se mezcla con la asignación). Lo pagado lo calcula Part-Time.
+  function vistaAsistencia() {
+    if (!st.partime && !st.cargandoPartime) {
+      st.cargandoPartime = true;
+      leerPersonas().then((x) => { st.partime = Array.isArray(x) ? x : []; render(); }).catch(() => { st.partime = []; render(); });
+    }
+    const rol = st.acceso && st.acceso.rol;
+    if (rol !== 'administracion' && rol !== 'encargado') return '<p class="vac-nota">Solo administración y el encargado de cada local registran la asistencia.</p>';
+    const sols = st.sol.filter((x) => x.estado === 'aprobada' && (rol === 'administracion' || x.local === st.acceso.local));
+    const ids = new Set(sols.map((x) => x.id));
+    const dias = (st.reemplazos || []).filter((x) => ids.has(x.solicitud_id)).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+    if (!dias.length) return '<p class="vac-nota">Aún no hay reemplazos asignados.</p>';
+    const sucursalDe = (x) => { const q = sols.find((z) => z.id === x.solicitud_id); return q ? q.local : '—'; };
+    const reps = [...new Set(dias.map((x) => reemNombre(x)))].sort((a, b) => a.localeCompare(b));
+    const sucs = [...new Set(dias.map((x) => sucursalDe(x)))].sort((a, b) => a.localeCompare(b));
+    const fRep = st.asisRep || '', fSuc = st.asisSuc || '';
+    const visibles = dias.filter((x) => (!fRep || reemNombre(x) === fRep) && (!fSuc || sucursalDe(x) === fSuc));
+    const barra = '<div class="vac-barra" style="margin-bottom:12px">' +
+      '<label class="campo">Reemplazante<select id="asis-f-rep"><option value="">Todos (' + reps.length + ')</option>' + reps.map((n) => '<option' + (n === fRep ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label> ' +
+      (rol === 'administracion' ? '<label class="campo">Sucursal<select id="asis-f-suc"><option value="">Todas (' + sucs.length + ')</option>' + sucs.map((n) => '<option' + (n === fSuc ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label> ' : '') +
+      '<span class="vac-res">' + visibles.length + ' de ' + dias.length + ' días</span></div>';
+    const partime = (st.partime || []).filter((p) => p.activo !== false);
+    const filas = visibles.map((x) => {
+      const sol = sols.find((q) => q.id === x.solicitud_id) || {};
+      const res = x.asistio === true ? ['Vino', 'var(--okf)', 'var(--ok)'] : x.asistio === false ? ['No vino', 'var(--malf)', 'var(--mal)'] : ['Sin marcar', '#eef0f3', 'var(--neu)'];
+      const etiqueta = '<span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:500;background:' + res[1] + ';color:' + res[2] + '">' + res[0] + '</span>';
+      const opts = '<option value="">Elegir…</option>' + partime.map((p) => '<option value="' + p.id + '"' + (x.tipo === 'PARTTIME' && p.id === x.persona_id ? ' selected' : '') + '>' + esc(p.nombre) + '</option>').join('');
+      return '<tr><td>' + dDe(x.fecha).toLocaleDateString('es-CL') + '</td><td>' + esc(nombrePersona(sol.personal_id)) + '</td><td>' + esc(reemNombre(x)) + '</td>' +
+        '<td>' + (x.valor_dia != null ? '$ ' + Number(x.valor_dia).toLocaleString('es-CL') : '—') + '</td><td>' + etiqueta + '</td><td>' +
+        '<button type="button" class="btn chico" data-acc="asis-vino" data-id="' + x.id + '">Vino</button> ' +
+        '<button type="button" class="btn chico" data-acc="asis-no" data-id="' + x.id + '">No vino</button> ' +
+        '<select id="asis-cam-' + x.id + '">' + opts + '</select> ' +
+        '<button type="button" class="btn chico" data-acc="asis-cambio" data-id="' + x.id + '">Cambió por</button></td></tr>';
+    }).join('');
+    return '<p class="vac-nota">Marca si vino cada reemplazo. "No vino" no se paga. "Cambió por" pasa el reemplazo a quien vino; el pago de Part-Time sigue a esa persona.</p>' + barra +
+      '<div class="vac-cal"><table class="vac-tabla"><thead><tr><th>Fecha</th><th>Persona que sale</th><th>Reemplazante</th><th>Valor</th><th>Asistencia</th><th>Marcar</th></tr></thead><tbody>' + filas + '</tbody></table></div>';
   }
   // listado de solo lectura para encargados y gerencia: cada día con quién reemplaza y el horario
   function vistaReemplazosLectura(aprob) {
@@ -843,7 +902,10 @@
       const c = (k) => { const el = fila.querySelector('[data-campo="' + k + '"]'); return el ? el.value.trim() : ''; };
       const tipo = c('tipo');
       if (!tipo) { faltan.push(dDe(f).toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit' })); return; }
-      const row = { solicitud_id: s.id, fecha: f, tipo: tipo, personal_id: null, persona_id: null, nombre: '', rut: '', contrato_desde: null, contrato_hasta: null, entrada: c('entrada'), salida: c('salida') };
+      const row = { solicitud_id: s.id, fecha: f, tipo: tipo, personal_id: null, persona_id: null, nombre: '', rut: '', contrato_desde: null, contrato_hasta: null, entrada: c('entrada'), salida: c('salida'), valor_dia: null };
+      const valorTxt = c('valor');
+      row.valor_dia = valorTxt === '' ? null : Math.round(Number(valorTxt));
+      if (tipo === 'PARTTIME' && (!row.valor_dia || row.valor_dia <= 0)) throw new Error('Escribe el valor del día ' + f + ' (reemplazo de Part-time).');
       if (!/^\d{2}:\d{2}$/.test(row.entrada) || !/^\d{2}:\d{2}$/.test(row.salida)) throw new Error('El día ' + f + ' necesita entrada y salida.');
       if (tipo === 'INTERNO' || tipo === 'PARTTIME') {
         const v = c('persona');
@@ -936,6 +998,8 @@
         });
         v.addEventListener('change', (ev) => {
           if (ev.target.id === 'f-loc') { st.locSol = ev.target.value; render(); return; }
+          if (ev.target.id === 'asis-f-rep') { st.asisRep = ev.target.value; render(); return; }
+          if (ev.target.id === 'asis-f-suc') { st.asisSuc = ev.target.value; render(); return; }
           if (ev.target.id === 'reem-bloque') {
             const s = st.sol.find((x) => x.id === st.reemAbierta);
             if (s) precargarRotativo(s, ev.target.value);
