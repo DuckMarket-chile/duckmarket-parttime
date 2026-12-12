@@ -68,9 +68,13 @@
     ui.vista = ROLES[u.rol].vistas[0];
     ui.rep = u.rol === 'reponedor' ? u.nombre : (ui.rep || '');
     ui.mon = monDefecto();
+    limpiarEstado();
     ui.seccion = 'reposicion';
     render();
-    Helpcom.sincronizacionDiaria().then((r) => { if (r) { toast('Sincronización diaria: ' + r.mensaje); render(); } });
+  }
+  // Al cambiar de sesión no debe quedar nada de la anterior (factura abierta, cantidades escritas, búsquedas).
+  function limpiarEstado() {
+    ui.key = null; ui.sku = null; ui.borrador = {}; ui.buscar = ''; ui.bBuscar = ''; ui.msgDatos = null;
   }
   // ---------- Bajar facturas de Centaurus (ayuda local en este Mac) ----------
   const AYUDA = 'https://127.0.0.1:8765';
@@ -136,7 +140,7 @@
       const j = await r.json().catch(() => ({}));
       if (!r.ok) return toast(j.error || 'No se pudo iniciar la descarga.', 'error');
     } catch (err) {
-      return toast('No se pudo conectar con la ayuda de Centaurus en este Mac.', 'error');
+      return toast('No se pudo conectar con la ayuda de Centaurus en este Mac. Si es la primera vez, abra https://127.0.0.1:8765/estado en Chrome, acepte el certificado y vuelva a pulsar el botón.', 'error');
     }
     pintarCentaurus({ etapa: 'Iniciando…', log: [] });
     vigilarCentaurus();
@@ -146,6 +150,7 @@
     if (window.Nube) await window.Nube.salir();
     Almacen.desactivarNube();
     fijarSesion(null);
+    limpiarEstado();
     ui.accesos = null; ui.seccion = 'inicio';
     render();
   }
@@ -170,7 +175,7 @@
   function vistaInicio() {
     const a = ui.accesos;
     const tarjetas = [];
-    if (a.mermas) tarjetas.push(`<a class="tarjeta-programa" href="../mermas/index.html" target="_blank" rel="noopener"><b>Mermas</b><span>Registro de mermas y consumos por sucursal. Se abre en otra pestaña.</span></a>`);
+    if (a.mermas) tarjetas.push(`<a class="tarjeta-programa" href="mermas/index.html" target="_blank" rel="noopener"><b>Mermas</b><span>Registro de mermas y consumos por sucursal. Se abre en otra pestaña.</span></a>`);
     if (a.reposicion) tarjetas.push(`<button class="tarjeta-programa" data-accion="ir-reposicion"><b>Reposición</b><span>Reposición de productos por factura y desde bodega.</span></button>`);
     return `<div class="login"><h2 class="titulo">¿Qué programa usa?</h2>${tarjetas.join('') || '<p class="aviso">Su cuenta no tiene acceso a ningún programa.</p>'}</div>`;
   }
@@ -181,7 +186,7 @@
         <h2 class="titulo">Mermas y consumos</h2>
         <section class="panel">
           <p>Registro de mermas y consumos internos por sucursal, valorizado a costo. Entre con su usuario de Mermas.</p>
-          <a class="boton-enlace" href="../mermas/index.html" target="_blank" rel="noopener">Abrir Mermas (se abre en otra pestaña)</a>
+          <a class="boton-enlace" href="mermas/index.html" target="_blank" rel="noopener">Abrir Mermas (se abre en otra pestaña)</a>
           <p class="sub">Versión de Windows (solo en el PC de la sucursal o de oficina): <a href="../App/RegistroMermas.exe">RegistroMermas.exe</a>.</p>
         </section>
       </div>`;
@@ -215,10 +220,10 @@
 
   function avisoSync() {
     const c = Almacen.config;
-    if (!['admin', 'encargado'].includes(ui.sesion.rol)) return '';
+    // Solo el administrador sube facturas (Centaurus), así que solo a él se le avisa.
+    if (ui.sesion.rol !== 'admin') return '';
     if (Almacen.hoyImportado()) return '';
-    const txt = c.conector === 'endpoint' ? 'Hoy todavía no se sincronizó con Helpcom.' : 'Hoy todavía no se importaron facturas de Helpcom.';
-    return `<div class="aviso-sync">${txt} <button data-accion="vista" data-v="datos">Ir a Datos</button></div>`;
+    return `<div class="aviso-sync">Hoy todavía no se subieron facturas de Centaurus. <button data-accion="vista" data-v="datos">Ir a Datos</button></div>`;
   }
 
   function contenido() {
@@ -580,7 +585,7 @@
       ${esAdmin ? `
       <section class="panel">
         <h3>Facturas de Centaurus (solo administrador)</h3>
-        <p class="sub">Baja del portal de Centaurus las facturas del rango y las deja para los locales. Requiere la ayuda abierta en este Mac ("Iniciar ayuda Centaurus.command"). Máximo 31 días.</p>
+        <p class="sub">Baja del portal de Centaurus las facturas del rango y las deja para los locales. El botón enciende sola la ayuda de este Mac (app "Ayuda Centaurus"). Máximo 31 días.</p>
         <div class="grilla-form">
           <label>Desde <input type="date" id="c-desde" value="${Util.hoy().slice(0, 8)}01"></label>
           <label>Hasta <input type="date" id="c-hasta" value="${Util.hoy()}"></label>
@@ -616,44 +621,7 @@
         <button data-accion="clave-perfil">Cambiar clave</button>
       </section>
 
-      <section class="panel" style="display:none"><!-- usuarios locales: ya no se usan, el login es de Supabase -->
-        <h3>Usuarios</h3>
-        <p class="sub">Cada persona entra con su usuario, así queda registrado quién repone. Las claves de prueba (admin123, prueba123) deben cambiarse.</p>
-        <div class="tabla-wrap"><table>
-          <thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Local</th><th>Estado</th><th></th></tr></thead>
-          <tbody>${usuarios.map((u) => `<tr><td>${esc(u.nombre)}</td><td>${esc(u.login)}</td><td>${esc(ROLES[u.rol] ? ROLES[u.rol].nombre : u.rol)}</td><td>${esc(textoLocal(u.local))}</td><td>${u.activo ? '<span class="badge verde">Activo</span>' : '<span class="badge gris">Inactivo</span>'}</td>
-            <td>${u.id === ui.sesion.id ? '—' : `<button data-accion="toggle-usuario" data-id="${esc(u.id)}">${u.activo ? 'Desactivar' : 'Activar'}</button>`}</td></tr>`).join('')}</tbody>
-        </table></div>
-        <h3>Crear usuario</h3>
-        <div class="grilla-form">
-          <label>Nombre <input id="u-nombre" placeholder="Ej.: Camila Rojas"></label>
-          <label>Usuario (sin tildes) <input id="u-login" placeholder="camila.rojas" autocapitalize="none"></label>
-          <label>Rol <select id="u-rol">${opciones([{ v: 'reponedor', t: 'Reponedor' }, { v: 'encargado', t: 'Encargado' }, { v: 'gerencia', t: 'Gerencia' }, { v: 'admin', t: 'Administrador' }], 'reponedor')}</select></label>
-          <label>Local (reponedor y encargado) <select id="u-local">${opciones(Almacen.LOCALES.map((l) => ({ v: l, t: l })), 'ANDES')}</select></label>
-          <label>Clave inicial (mín. 6) <input id="u-clave" type="password"></label>
-        </div>
-        <div id="u-msg"></div>
-        <button class="principal" data-accion="crear-usuario">Crear usuario</button>
-        <h3>Cambiar clave de un usuario</h3>
-        <div class="grilla-form">
-          <label>Usuario <select id="cu-id">${opciones(usuarios.map((u) => ({ v: u.id, t: u.nombre + ' (' + u.login + ')' })), '')}</select></label>
-          <label>Nueva clave (mín. 6) <input id="cu-clave" type="password"></label>
-        </div>
-        <button data-accion="cambiar-clave-usuario">Cambiar clave</button>
-      </section>
-
       <section class="panel">
-        <h3>Conector Helpcom (automático)</h3>
-        <label>Forma de traer los datos</label>
-        <select id="c-conector">${opciones([{ v: 'archivo', t: 'Archivo exportado (manual)' }, { v: 'endpoint', t: 'Endpoint intermedio (automático)' }], c.conector)}</select>
-        <label>Dirección del endpoint (usar {fecha} si la lleva en la ruta)</label>
-        <input id="c-endpoint" value="${esc(c.endpoint)}" placeholder="http://localhost:8787/helpcom/facturas">
-        <label>Token (opcional)</label>
-        <input id="c-token" type="password" value="${esc(c.token)}">
-        <div class="botones">
-          <button class="principal" data-accion="guardar-conector">Guardar conector</button>
-          <button data-accion="probar-endpoint">Probar conexión</button>
-        </div>
         <h3>Historial de importaciones</h3>
         <div class="tabla-wrap"><table>
           <thead><tr><th>Cuándo</th><th>Origen</th><th>Estado</th><th>Intentos</th><th>Detalle</th></tr></thead>
@@ -662,12 +630,10 @@
       </section>
 
       <section class="panel">
-        <h3>Respaldo y datos de prueba</h3>
+        <h3>Respaldo</h3>
         <div class="botones">
           <button data-accion="exportar">Exportar respaldo (JSON)</button>
-          <button class="peligro" data-accion="restaurar-semilla">Restaurar datos de prueba</button>
         </div>
-        <p class="sub">Restaurar reemplaza todos los datos de este equipo por el ejemplo (incluidos los usuarios de prueba).</p>
       </section>` : `<p class="sub">Los usuarios, el conector automático y la carga de XML los administra el Administrador.</p>`}`;
   }
 
@@ -820,22 +786,6 @@
           }
           break;
         }
-        case 'crear-admin': {
-          const login = $('#a-usuario').value.trim();
-          if ($('#a-clave').value !== $('#a-clave2').value) return mostrarErrores('#a-msg', ['Las claves no coinciden.']);
-          const r = Almacen.crearUsuario({ login, nombre: $('#a-nombre').value, rol: 'admin', clave: $('#a-clave').value });
-          if (!r.ok) return mostrarErrores('#a-msg', [r.error]);
-          entrar(Almacen.usuarioPorLogin(login));
-          break;
-        }
-        case 'cambiar-mi-clave': {
-          if (!Almacen.verificarLogin(ui.sesion.login, $('#k-actual').value)) return mostrarErrores('#k-msg', ['La clave actual no es correcta.']);
-          if ($('#k-nueva').value !== $('#k-nueva2').value) return mostrarErrores('#k-msg', ['Las claves nuevas no coinciden.']);
-          const r = Almacen.cambiarClave(ui.sesion.id, $('#k-nueva').value);
-          if (!r.ok) return mostrarErrores('#k-msg', [r.error]);
-          ui.vista = ROLES[ui.sesion.rol].vistas[0];
-          toast('Clave cambiada.'); render(); break;
-        }
         case 'salir': salir(); break;
         case 'seccion': ui.seccion = el.dataset.s; render(); window.scrollTo(0, 0); break;
         case 'ir-mermas': ui.seccion = 'mermas'; render(); window.scrollTo(0, 0); break;
@@ -894,73 +844,9 @@
           render(); break;
         }
         case 'centaurus-bajar': centaurusIniciar(); break;
-        case 'importar-texto': {
-          const r = Helpcom.importarTexto($('#texto-helpcom').value, 'texto pegado', cargaOpt());
-          ui.msgDatos = `Importado: ${r.mensaje}`; render(); toast('Importación lista.'); break;
-        }
-        case 'plantilla': {
-          descargar(new Blob(['﻿' + Helpcom.plantillaCsv()], { type: 'text/csv;charset=utf-8' }), 'plantilla_helpcom.csv'); break;
-        }
-        case 'sync-endpoint': {
-          Helpcom.sincronizarEndpoint(Util.hoy(), cargaOpt()).then((r) => { ui.msgDatos = `Sincronizado: ${r.mensaje}`; render(); toast('Sincronización lista.'); })
-            .catch((err) => { toast('No se sincronizó: ' + err.message, 'error'); render(); });
-          break;
-        }
-        case 'manual': {
-          const l = {
-            fecha: $('#m-fecha').value, proveedor: $('#m-prov').value.trim().toUpperCase(), factura: $('#m-fac').value.trim(),
-            sku: $('#m-sku').value.trim(), descripcion: $('#m-desc').value.trim() || $('#m-sku').value.trim(),
-            unidad: ($('#m-uni').value.trim() || 'UN').toUpperCase(), llegada: Math.floor(leerNumero($('#m-cant').value)),
-            local: $('#m-local').value,
-          };
-          const faltan = [];
-          if (!l.local) faltan.push('local');
-          if (!l.fecha) faltan.push('fecha'); if (!l.proveedor) faltan.push('proveedor'); if (!l.factura) faltan.push('N° factura');
-          if (!l.sku) faltan.push('código'); if (!(l.llegada > 0)) faltan.push('cantidad');
-          if (faltan.length) return mostrarErrores('#m-msg', ['Falta: ' + faltan.join(', ') + '.']);
-          const r = Almacen.agregarLineaManual(l);
-          if (!r.ok) return mostrarErrores('#m-msg', [r.error]);
-          ui.msgDatos = `Producto agregado a la factura ${l.factura} (${l.proveedor}).`; render(); break;
-        }
-        case 'crear-usuario': {
-          if (!soloAdmin()) return;
-          const r = Almacen.crearUsuario({ nombre: $('#u-nombre').value, login: $('#u-login').value, rol: $('#u-rol').value, local: $('#u-local').value, clave: $('#u-clave').value });
-          if (!r.ok) return mostrarErrores('#u-msg', [r.error]);
-          ui.msgDatos = 'Usuario creado. Entregue la clave inicial en persona.'; render(); break;
-        }
-        case 'toggle-usuario': {
-          if (!soloAdmin()) return;
-          const u = Almacen.usuarios().find((x) => x.id === el.dataset.id);
-          const r = Almacen.setActivo(el.dataset.id, !u.activo);
-          if (!r.ok) return toast(r.error, 'error');
-          ui.msgDatos = `Usuario ${u.activo ? 'desactivado' : 'activado'}: ${u.nombre}.`; render(); break;
-        }
-        case 'cambiar-clave-usuario': {
-          if (!soloAdmin()) return;
-          const r = Almacen.cambiarClave($('#cu-id').value, $('#cu-clave').value);
-          if (!r.ok) return toast(r.error, 'error');
-          ui.msgDatos = 'Clave cambiada.'; render(); break;
-        }
-        case 'guardar-conector': {
-          Almacen.guardarConfig({ conector: $('#c-conector').value, endpoint: $('#c-endpoint').value.trim(), token: $('#c-token').value.trim() });
-          ui.msgDatos = 'Conector guardado.'; render(); break;
-        }
-        case 'probar-endpoint': {
-          toast('Probando conexión…', 'aviso');
-          Helpcom.probarEndpoint($('#c-endpoint').value.trim(), $('#c-token').value.trim())
-            .then((r) => toast(`Conexión correcta: ${r.filas} fila(s), ${r.stock} stock (intentos: ${r.intentos}).`))
-            .catch((err) => toast('Conexión fallida: ' + err.message, 'error'));
-          break;
-        }
         case 'exportar': {
           descargar(new Blob([Almacen.exportarJSON()], { type: 'application/json' }), `respaldo_reposicion_${Util.hoy()}.json`);
           break;
-        }
-        case 'restaurar-semilla': {
-          if (!confirm('¿Reemplazar todos los datos de este equipo por los datos de prueba?')) return;
-          Almacen.cargarSemilla(Seed.generar(Util.hoy()));
-          ui.key = null; ui.sku = null; fijarSesion(null); localStorage.removeItem(SESION_KEY);
-          toast('Datos de prueba restaurados. Entre de nuevo.'); render(); break;
         }
       }
     } catch (err) {
@@ -1011,40 +897,10 @@
       if (t.dataset.mon === 'hasta' && ui.mon.desde > t.value) ui.mon.desde = t.value;
       render(); return;
     }
-    if (t.id === 'archivo-helpcom' && t.files && t.files[0]) {
-      const file = t.files[0];
-      const lector = new FileReader();
-      lector.onload = () => {
-        try {
-          const r = Helpcom.importarTexto(String(lector.result), file.name, cargaOpt());
-          ui.msgDatos = `${file.name}: ${r.mensaje}`;
-          toast('Archivo importado.');
-        } catch (err) { toast('No se importó: ' + err.message, 'error'); }
-        render();
-      };
-      lector.onerror = () => toast('No se pudo leer el archivo.', 'error');
-      lector.readAsText(file, 'utf-8');
-      return;
-    }
-    if (t.id === 'xml-archivos' && t.files && t.files.length) {
-      if (!soloAdmin()) { t.value = ''; return; }
-      const opt = cargaOpt();
-      Promise.all(Array.from(t.files).map((f) => f.text().then((texto) => ({ nombre: f.name, texto })))).then((lista) => {
-        const res = Helpcom.importarXml(lista, opt);
-        const ok = res.filter((r) => r.ok).length;
-        ui.msgDatos = `XML: ${ok} de ${res.length} archivo(s) cargados. ` + res.map((r) => (r.ok ? `✔ ${r.nombre}: ${r.mensaje}` : `✖ ${r.nombre}: ${r.mensaje}`)).join(' ');
-        toast(ok === res.length ? 'XML cargados.' : 'Algunos XML no se cargaron; revise el detalle.', ok === res.length ? 'ok' : 'aviso');
-        render();
-      });
-    }
   });
 
   // ---------- arranque ----------
   function arrancar() {
-    Almacen.cargar();
-    if (!Almacen.datos.semilla && Almacen.datos.lineas.length === 0 && Almacen.datos.avances.length === 0) {
-      Almacen.cargarSemilla(Seed.generar(Util.hoy()));
-    }
     render();
     // Si este navegador ya tiene una sesión de Supabase abierta, entra directo.
     const alEntrar = async () => {

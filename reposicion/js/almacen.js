@@ -308,8 +308,8 @@ const Almacen = (() => {
     D.sincronizaciones = D.sincronizaciones.slice(0, 60);
     guardar();
   }
-  const hoyImportado = () => D.sincronizaciones.some((s) => s.estado === 'ok' && s.dia === Util.hoy() && s.origen === 'archivo')
-    || D.sincronizaciones.some((s) => s.estado === 'ok' && s.dia === Util.hoy() && s.origen === 'endpoint');
+  // Hoy hubo una subida correcta (Centaurus desde el servidor, o una importacion local antigua).
+  const hoyImportado = () => D.sincronizaciones.some((s) => s.estado === 'ok' && s.dia === Util.hoy());
 
   // ---- Métricas por período ----
   function metricas(f) {

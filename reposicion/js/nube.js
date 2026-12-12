@@ -2,7 +2,7 @@
    - Login: usuario y clave de Supabase Auth; rol y local salen de rep_perfiles.
    - Datos: se cargan al entrar (el servidor filtra por local) y cada cambio nuevo se envía a las tablas rep_*.
    Esta capa no conoce las reglas de negocio: solo lee, inserta y borra filas. */
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
 
 const sb = createClient('https://dnaqxvpwubjaltaxkrpa.supabase.co', 'sb_publishable_DEBHKYFt1PwYvoy-OYxbsA_YBCW9nUI');
 // Los usuarios de Mermas entran con usuario; por dentro su correo es usuario@mermas.duckmarket.cl.
@@ -104,12 +104,27 @@ async function leerTodo(tabla, columnas, orden) {
   return filas;
 }
 
+// Historial de subidas (Centaurus): solo lo ven administrador, encargado y gerencia. Si no hay permiso, queda vacio.
+async function leerSincronizaciones() {
+  const { data, error } = await sb.from('rep_sincronizaciones')
+    .select('id, cuando, origen, nombre, estado, intentos, mensaje')
+    .order('cuando', { ascending: false })
+    .limit(60);
+  if (error || !data) return [];
+  return data.map((s) => ({
+    id: s.id, cuando: s.cuando, origen: s.origen, nombre: s.nombre || '', estado: s.estado,
+    intentos: s.intentos || 1, mensaje: s.mensaje || '',
+    dia: new Date(s.cuando).toLocaleDateString('en-CA', { timeZone: 'America/Santiago' }),
+  }));
+}
+
 async function cargarDatos() {
-  const [lineas, avances, cierres, stock] = await Promise.all([
+  const [lineas, avances, cierres, stock, sincs] = await Promise.all([
     leerTodo('rep_lineas', 'id, local, fecha, proveedor, factura, sku, descripcion, unidad, llegada, origen, creado_en', 'id'),
     leerTodo('rep_avances', 'id, linea_id, fecha, hora, cantidad, modo, reponedor, observacion, creado_en', 'id'),
     leerTodo('rep_cierres', 'id, local, fecha_factura, proveedor, factura, fecha, hora, reponedor, observacion, pendientes', 'id'),
     leerTodo('rep_stock', 'sku, cantidad, fecha', 'sku'),
+    leerSincronizaciones(),
   ]);
   const datos = {
     lineas: lineas.map((l) => ({
@@ -128,6 +143,7 @@ async function cargarDatos() {
       pendientes: c.pendientes,
     })),
     stock: Object.fromEntries(stock.map((s) => [s.sku, { cantidad: s.cantidad, fecha: s.fecha }])),
+    sincronizaciones: sincs,
   };
   return datos;
 }
@@ -146,11 +162,21 @@ function marcarEnviados(D) {
   };
 }
 
-// Inserta filas en lotes; una fila ya existente (23505) cuenta como enviada.
-async function insertar(tabla, filas) {
+// Inserta filas en lotes. Las que ya existen se ignoran (upsert con ignoreDuplicates):
+// un duplicado no debe hacer fallar el lote completo, porque Supabase lo descarta entero.
+async function insertar(tabla, filas, conflicto) {
   for (let i = 0; i < filas.length; i += LOTE) {
-    const { error } = await sb.from(tabla).insert(filas.slice(i, i + LOTE));
-    if (error && error.code !== '23505') throw new Error(error.message || `No se pudo guardar en ${tabla}.`);
+    const { error } = await sb.from(tabla).upsert(filas.slice(i, i + LOTE), { onConflict: conflicto, ignoreDuplicates: true });
+    if (error) throw new Error(error.message || `No se pudo guardar en ${tabla}.`);
+  }
+}
+
+// Cierre de factura: si otra persona ya la cerró, no se puede ignorar en silencio.
+async function insertarCierres(filas) {
+  for (let i = 0; i < filas.length; i += LOTE) {
+    const { error } = await sb.from('rep_cierres').insert(filas.slice(i, i + LOTE));
+    if (error && error.code === '23505') throw new Error('Una factura ya fue cerrada por otra persona. Se recargan los datos.');
+    if (error) throw new Error(error.message || 'No se pudo guardar el cierre.');
   }
 }
 
@@ -166,7 +192,7 @@ async function sincronizarUnaVez(D) {
     await insertar('rep_lineas', lineas.map((l) => ({
       id: l.id, local: l.local, fecha: l.fecha, proveedor: l.proveedor, factura: l.factura, sku: l.sku,
       descripcion: l.descripcion || '', unidad: l.unidad || 'UN', llegada: l.llegada, origen: l.origen || 'helpcom',
-    })));
+    })), 'local,fecha,proveedor,factura,sku');
     lineas.forEach((l) => enviados.lineas.add(l.id));
   }
 
@@ -175,13 +201,13 @@ async function sincronizarUnaVez(D) {
     await insertar('rep_avances', avances.map((a) => ({
       id: a.id, linea_id: a.lineaId, fecha: a.fecha, hora: a.hora, cantidad: a.cantidad, modo: a.modo,
       reponedor: a.reponedor, observacion: a.observacion || '',
-    })));
+    })), 'id');
     avances.forEach((a) => enviados.avances.add(a.id));
   }
 
   const nuevosCierres = D.cierres.filter((c) => !enviados.cierres.has(c.id));
   if (nuevosCierres.length) {
-    await insertar('rep_cierres', nuevosCierres.map((c) => ({
+    await insertarCierres(nuevosCierres.map((c) => ({
       id: c.id, local: c.local, fecha_factura: c.fechaFactura, proveedor: c.proveedor, factura: c.factura,
       fecha: c.fecha, hora: c.hora, reponedor: c.reponedor, observacion: c.observacion || '', pendientes: c.pendientes,
     })));
