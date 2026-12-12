@@ -615,7 +615,7 @@
         <button class="principal" data-accion="crear-perfil">Crear usuario</button>
         <h3>Cambiar clave de un usuario</h3>
         <div class="grilla-form">
-          <label>Usuario <select id="pc-login">${opciones((ui.perfiles || []).map((p) => ({ v: p.login, t: p.nombre + ' (' + p.login + ')' })), '')}</select></label>
+          <label>Usuario <select id="pc-login">${opciones(opcionesClave(), '')}</select></label>
           <label>Nueva clave (mín. 6) <input id="pc-clave" type="password"></label>
         </div>
         <button data-accion="clave-perfil">Cambiar clave</button>
@@ -857,9 +857,18 @@
   // Carga la lista de usuarios desde Supabase y vuelve a dibujar Datos.
   function cargarPerfiles() {
     ui.perfiles = null;
-    window.Nube.listarPerfiles()
-      .then((lista) => { ui.perfiles = lista; render(); })
+    ui.mermas = null;
+    Promise.all([window.Nube.listarPerfiles(), window.Nube.gestionar({ accion: 'listar-mermas' }).then((r) => r.usuarios || [])])
+      .then(([lista, mermas]) => { ui.perfiles = lista; ui.mermas = mermas; render(); })
       .catch((err) => { ui.perfiles = []; toast(err.message, 'error'); render(); });
+  }
+
+  // Usuarios que se pueden elegir para cambiar la clave: los de Reposición y los de Mermas que no están en Reposición.
+  function opcionesClave() {
+    const rep = (ui.perfiles || []).map((p) => ({ v: p.login, t: p.nombre + ' (' + p.login + ')' }));
+    const logins = new Set((ui.perfiles || []).map((p) => p.login));
+    const mer = (ui.mermas || []).filter((m) => !logins.has(m.usuario)).map((m) => ({ v: m.usuario, t: 'Mermas: ' + m.usuario + (m.activo ? '' : ' (inactivo)') }));
+    return rep.concat(mer);
   }
 
   function descargar(blob, nombre) {
