@@ -1,2 +1,0 @@
-Biblioteca: @zxing/library 0.23.0 (npm), licencia Apache-2.0.
-Origen: https://www.npmjs.com/package/@zxing/library  Archivo: umd/index.min.js
