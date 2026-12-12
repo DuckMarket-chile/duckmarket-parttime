@@ -158,8 +158,6 @@
     const acciones = a ? `<div class="acciones-cab"><button class="ghost" data-accion="salir">Salir</button></div>` : '';
     const botones = [];
     if (a && ui.seccion !== 'inicio') botones.push(`<button data-accion="seccion" data-s="inicio">Inicio</button>`);
-    if (a && a.mermas) botones.push(`<button class="${ui.seccion === 'mermas' ? 'activo' : ''}" data-accion="ir-mermas">Mermas</button>`);
-    if (a && a.reposicion) botones.push(`<button class="${ui.seccion === 'reposicion' ? 'activo' : ''}" data-accion="ir-reposicion">Reposición</button>`);
     return `
       <header class="top">
         <div class="marca"><img src="logo_pato.png" alt=""><div><b>Proyecto Gestión Salas</b><small>${subtitulo}</small></div></div>
@@ -183,7 +181,7 @@
         <h2 class="titulo">Mermas y consumos</h2>
         <section class="panel">
           <p>Registro de mermas y consumos internos por sucursal, valorizado a costo. Entre con su usuario de Mermas.</p>
-          <a class="boton-enlace" href="../mermas/index.html">Abrir Mermas</a>
+          <a class="boton-enlace" href="../mermas/index.html" target="_blank" rel="noopener">Abrir Mermas (se abre en otra pestaña)</a>
           <p class="sub">Versión de Windows (solo en el PC de la sucursal o de oficina): <a href="../App/RegistroMermas.exe">RegistroMermas.exe</a>.</p>
         </section>
       </div>`;
