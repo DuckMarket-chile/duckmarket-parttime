@@ -73,7 +73,7 @@
     Helpcom.sincronizacionDiaria().then((r) => { if (r) { toast('Sincronización diaria: ' + r.mensaje); render(); } });
   }
   // ---------- Bajar facturas de Centaurus (ayuda local en este Mac) ----------
-  const AYUDA = 'http://127.0.0.1:8765';
+  const AYUDA = 'https://127.0.0.1:8765';
   function pintarCentaurus(e) {
     const el = document.getElementById('c-estado');
     if (!el) return;
