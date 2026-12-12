@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<EnvioDTE xmlns="http://www.sii.cl/SiiDte" version="1.0">
+  <SetDTE ID="SetDoc">
+    <DTE version="1.0">
+      <Documento ID="F5501T33">
+        <Encabezado>
+          <IdDoc><TipoDTE>33</TipoDTE><Folio>5501</Folio><FchEmis>2026-12-12</FchEmis></IdDoc>
+          <Emisor><RUTEmisor>76966093-3</RUTEmisor><RznSoc>AGROLAC SPA</RznSoc></Emisor>
+        </Encabezado>
+        <Detalle><NroLinDet>1</NroLinDet><CdgItem><TpoCodigo>INT1</TpoCodigo><VlrCodigo>100501</VlrCodigo></CdgItem><NmbItem>Mermelada damasco 250 g</NmbItem><QtyItem>24.0000</QtyItem><UnmdItem>UN</UnmdItem><MontoItem>9600</MontoItem></Detalle>
+        <Detalle><NroLinDet>2</NroLinDet><CdgItem><TpoCodigo>INT1</TpoCodigo><VlrCodigo>100502</VlrCodigo></CdgItem><NmbItem>Aceite vegetal 1 L</NmbItem><QtyItem>12.0000</QtyItem><UnmdItem>UN</UnmdItem><MontoItem>8400</MontoItem></Detalle>
+      </Documento>
+    </DTE>
+    <DTE version="1.0">
+      <Documento ID="F77T61">
+        <Encabezado>
+          <IdDoc><TipoDTE>61</TipoDTE><Folio>77</Folio><FchEmis>2026-12-12</FchEmis></IdDoc>
+          <Emisor><RUTEmisor>76966093-3</RUTEmisor><RznSoc>AGROLAC SPA</RznSoc></Emisor>
+        </Encabezado>
+        <Detalle><NroLinDet>1</NroLinDet><NmbItem>Devolución</NmbItem><QtyItem>1</QtyItem><MontoItem>1000</MontoItem></Detalle>
+      </Documento>
+    </DTE>
+  </SetDTE>
+</EnvioDTE>

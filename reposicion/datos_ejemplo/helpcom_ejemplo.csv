@@ -1,0 +1,9 @@
+fecha;proveedor;factura;sku;descripcion;unidad;cantidad;stock_bodega;local
+2026-12-12;COLUN;4490;100301;Leche entera 1 L;UN;36;30;ANDES
+2026-12-12;COLUN;4490;100302;Yogurt natural 1 kg;UN;18;12;ANDES
+2026-12-12;CCU;552401;100201;Agua mineral con gas 1,5 L;UN;48;55;ANDES
+2026-12-12;CCU;552401;100202;Cerveza lata 350 cc (pack 6);PACK;10;9;ANDES
+2026-12-12;AGROLAC;3215;100501;Mermelada damasco 250 g;UN;24;26;ANDES
+2026-12-12;AGROLAC;3215;100502;Aceite vegetal 1 L;UN;12;14;ANDES
+2026-12-12;COLUN;4478;100301;Leche entera 1 L;UN;60;30;ANDES
+2026-12-12;SABROSUR;6700;100601;Galletas de agua 200 g;UN;;8;SAN MARTIN
