@@ -170,7 +170,7 @@
   function vistaInicio() {
     const a = ui.accesos;
     const tarjetas = [];
-    if (a.mermas) tarjetas.push(`<button class="tarjeta-programa" data-accion="ir-mermas"><b>Mermas</b><span>Registro de mermas y consumos por sucursal.</span></button>`);
+    if (a.mermas) tarjetas.push(`<a class="tarjeta-programa" href="../mermas/index.html" target="_blank" rel="noopener"><b>Mermas</b><span>Registro de mermas y consumos por sucursal. Se abre en otra pestaña.</span></a>`);
     if (a.reposicion) tarjetas.push(`<button class="tarjeta-programa" data-accion="ir-reposicion"><b>Reposición</b><span>Reposición de productos por factura y desde bodega.</span></button>`);
     return `<div class="login"><h2 class="titulo">¿Qué programa usa?</h2>${tarjetas.join('') || '<p class="aviso">Su cuenta no tiene acceso a ningún programa.</p>'}</div>`;
   }
