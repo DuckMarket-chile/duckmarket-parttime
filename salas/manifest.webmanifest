@@ -1,8 +1,8 @@
 {
-  "name": "Salas · Duck Market",
+  "name": "Salas · Reposición y Mermas",
   "short_name": "Salas",
   "description": "Reposición y Mermas de salas",
-  "id": "./index.html",
+  "id": "/duckmarket-parttime/salas/",
   "start_url": "./index.html",
   "scope": "../",
   "display": "standalone",
