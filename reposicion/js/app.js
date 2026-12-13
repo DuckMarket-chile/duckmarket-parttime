@@ -148,6 +148,8 @@
 
   async function salir() {
     if (window.Nube) await window.Nube.salir();
+    // En modo nube los datos están en el servidor: se borra la copia vieja que pudo quedar en este navegador.
+    try { localStorage.removeItem('control_reposicion_v1'); } catch (_) { /* nada */ }
     Almacen.desactivarNube();
     fijarSesion(null);
     limpiarEstado();
