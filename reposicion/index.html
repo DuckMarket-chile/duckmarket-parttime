@@ -8,6 +8,8 @@
 <link rel="icon" href="logo_pato.png">
 <link rel="stylesheet" href="css/estilos.css?v=2">
 <title>Proyecto Gestión Salas</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body>
 <div id="app"></div>
@@ -17,5 +19,6 @@
 <script src="js/vendor/zxing-library-0.23.0.min.js"></script>
 <script type="module" src="js/nube.js?v=7"></script>
 <script src="js/app.js?v=15"></script>
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js');}</script>
 </body>
 </html>
