@@ -194,15 +194,17 @@
 
   function render() {
     const app = $('#app');
+    // Pantalla de entrada: igual que Mermas (fondo azul, tarjeta blanca, sin barra superior).
+    document.body.classList.toggle('modo-login', !ui.sesion && ui.seccion !== 'mermas');
     if (ui.seccion === 'mermas') { app.innerHTML = cabeceraProyecto('Mermas') + vistaMermas(); return; }
     if (ui.seccion === 'inicio') {
       app.innerHTML = ui.accesos
         ? cabeceraProyecto('Inicio · ' + esc(ui.accesos.nombre)) + vistaInicio()
-        : cabeceraProyecto('Entrar') + vistaLogin();
+        : vistaLogin();
       return;
     }
     if (!ui.sesion) {
-      app.innerHTML = cabeceraProyecto('Reposición · entrar') + vistaLogin();
+      app.innerHTML = vistaLogin();
       return;
     }
     const permitidas = ROLES[ui.sesion.rol].vistas;
