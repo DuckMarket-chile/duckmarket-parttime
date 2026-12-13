@@ -253,7 +253,6 @@
           <input id="l-clave" type="password" autocomplete="current-password">
           <button class="principal grande" data-accion="entrar">Entrar</button>
         </div>
-        <p class="aviso">Cada persona entra con su propio usuario, para saber quién repone. Los usuarios los crea el administrador en Supabase.</p>
       </div>`;
   }
 
