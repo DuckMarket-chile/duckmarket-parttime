@@ -779,8 +779,9 @@
           boton.disabled = true;
           try {
             ui.accesos = await window.Nube.entrar($('#l-usuario').value, $('#l-clave').value);
-            ui.seccion = 'inicio';
-            render();
+            // Sin menú: si tiene Reposición, entra directo a Reposición.
+            if (ui.accesos.reposicion) await entrar(ui.accesos.reposicion);
+            else { ui.seccion = 'inicio'; render(); }
           } finally {
             boton.disabled = false;
           }
@@ -914,7 +915,8 @@
     // Si este navegador ya tiene una sesión de Supabase abierta, entra directo.
     const alEntrar = async () => {
       const a = await window.Nube.accesosActuales();
-      if (a) { ui.accesos = a; ui.seccion = 'inicio'; render(); }
+      if (a && a.reposicion) { ui.accesos = a; await entrar(a.reposicion); }
+      else if (a) { ui.accesos = a; ui.seccion = 'inicio'; render(); }
     };
     if (window.Nube) alEntrar(); else window.addEventListener('nube-lista', alEntrar, { once: true });
     // Si un guardado falla, se avisa y se vuelve a leer lo que hay en el servidor.
