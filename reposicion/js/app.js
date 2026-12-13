@@ -164,7 +164,8 @@
     const a = ui.accesos;
     const acciones = a ? `<div class="acciones-cab"><button class="ghost" data-accion="salir">Salir</button></div>` : '';
     const botones = [];
-    if (a && ui.seccion !== 'inicio') botones.push(`<button data-accion="seccion" data-s="inicio">Inicio</button>`);
+    // Dentro de Reposición ya hay menú propio: el botón Inicio solo sirve fuera de la sesión.
+    if (a && !ui.sesion && ui.seccion !== 'inicio') botones.push(`<button data-accion="seccion" data-s="inicio">Inicio</button>`);
     return `
       <header class="top">
         <div class="marca"><img src="logo_pato.png" alt=""><div><b>Proyecto Gestión Salas</b><small>${subtitulo}</small></div></div>
