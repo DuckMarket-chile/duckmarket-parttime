@@ -243,9 +243,7 @@
   function vistaLogin() {
     return `
       <div class="login">
-        <img src="logo_pato.png" alt="">
-        <h1>Reposición en Local</h1>
-        <p class="sub">Entre con su usuario y clave</p>
+        <div class="cab-login"><img src="logo_pato.png" alt=""><div><b>Duck Market</b><small>Reposición</small></div></div>
         <div class="panel">
           <label>Usuario</label>
           <input id="l-usuario" autocapitalize="none" autocomplete="username" autofocus>

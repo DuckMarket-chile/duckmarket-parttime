@@ -241,3 +241,7 @@ body.modo-login .login input { min-height: 44px; font-size: 16px; border-radius:
 body.modo-login .login button.principal { min-height: 44px; height: 44px; border-radius: 10px; font-size: 16px; }
 body.modo-login .login img { width: 64px; height: 64px; }
 body.modo-login .login h1 { color: #12355b; }
+body.modo-login .cab-login { display: flex; align-items: center; gap: 12px; text-align: left; margin: 0 0 18px; }
+body.modo-login .cab-login img { width: 52px; height: 52px; margin: 0; flex: 0 0 auto; }
+body.modo-login .cab-login b { display: block; font-size: 18px; color: #12355b; }
+body.modo-login .cab-login small { display: block; font-size: 15px; color: #55657a; margin-top: 4px; }
