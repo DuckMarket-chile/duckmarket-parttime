@@ -235,5 +235,9 @@ tr.sin-actividad td { color: var(--gris); }
 /* ---------- pantalla de entrada (igual que Mermas) ---------- */
 body.modo-login { background: #12355b; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
 body.modo-login #app { width: 100%; }
-body.modo-login .login { background: #fff; border-radius: 18px; max-width: 420px; padding: 28px 24px; box-shadow: 0 12px 32px rgba(0,0,0,.25); }
+body.modo-login .login { background: #fff; border-radius: 20px; width: 307px; max-width: calc(100% - 32px); padding: 28px; box-shadow: none; }
+body.modo-login .login .panel { border: 0; padding: 0; background: transparent; }
+body.modo-login .login input { min-height: 44px; font-size: 16px; border-radius: 10px; border: 1px solid #c9d3df; }
+body.modo-login .login button.principal { min-height: 44px; height: 44px; border-radius: 10px; font-size: 16px; }
+body.modo-login .login img { width: 64px; height: 64px; }
 body.modo-login .login h1 { color: #12355b; }
