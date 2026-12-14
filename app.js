@@ -3,7 +3,7 @@
   'use strict';
   const L = window.L, DB = window.DB;
   // Versión de esta página. Al publicar cambios: subir este número, el de version.json y el ?v= de index.html.
-  const VERSION = '2026.12.07.6';
+  const VERSION = '2026.12.14.1';
   const S = { perfil: null, personas: [], fecha: L.hoyChile(), suc: 'TODAS', planSuc: null, planDia: null, quincena: null, pagoSel: null, conc: null, concTab: 0 };
 
   // ================================================================== utilidades
@@ -61,7 +61,6 @@
     calidad: '<path d="M9 11l3 3 8-8"></path><path d="M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2h9"></path>',
     usuarios: '<rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 018 0v4"></path>',
     buscar: '<circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.3-4.3"></path>',
-    'vac-asistencia': '<path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"></path>',
     respaldo: '<path d="M12 3v12M7 10l5 5 5-5M4 21h16"></path>', 'vac-publicar': '<path d="M12 19V5M5 12l7-7 7 7"></path>', 'vac-resumen': '<rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 10h18M8 2v4M16 2v4"></path>', 'vac-calendario': '<rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 10h18M8 2v4M16 2v4"></path>', 'vac-general': '<rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 10h18M8 2v4M16 2v4"></path>', 'vac-solicitud': '<rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 10h18M8 2v4M16 2v4"></path>', 'vac-aprobacion': '<rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 10h18M8 2v4M16 2v4"></path>', 'vac-reportes': '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path>', 'vac-reemplazos': '<path d="M7 16V4M3 8l4-4 4 4M17 8v12M13 16l4 4 4-4"></path>', 'vac-comprobantes': '<path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"></path><path d="M14 2v6h6"></path>'
   };
   const icono = (n, t) => '<svg aria-hidden="true" width="' + (t || 18) + '" height="' + (t || 18) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICO[n] + '</svg>';
@@ -115,6 +114,58 @@
     const libro = window.XLSX.utils.book_new();
     window.XLSX.utils.book_append_sheet(libro, window.XLSX.utils.aoa_to_sheet(datos), 'Datos');
     window.XLSX.writeFile(libro, nombre.replace(/\.csv$/, '.xlsx'));
+  }
+
+  // Pagos quincenales en Excel: bordes, encabezados azules, montos en pesos ($) y títulos resaltados.
+  function descargarExcelPagos(nombre, filas) {
+    if (!window.XLSX) return descargarCSV(nombre.replace(/\.xlsx$/, '.csv'), filas);
+    const numero = (c) => (typeof c === 'string' && /^-?\d+(\.\d+)?$/.test(c.trim()) ? Number(c) : c);
+    const datos = filas.map((f) => f.map(numero));
+    const ws = hojaPagosBonita(datos);
+    const libro = window.XLSX.utils.book_new();
+    window.XLSX.utils.book_append_sheet(libro, ws, 'Pagos');
+    window.XLSX.writeFile(libro, nombre.replace(/\.csv$/, '.xlsx'));
+  }
+  function hojaPagosBonita(aoa) {
+    const ws = window.XLSX.utils.aoa_to_sheet(aoa);
+    if (!ws['!ref']) return ws;
+    const rng = window.XLSX.utils.decode_range(ws['!ref']);
+    const linea = { style: 'thin', color: { rgb: '9AA8B8' } };
+    const borde = { top: linea, bottom: linea, left: linea, right: linea };
+    const PESOS = ['Pagos', 'Locomoción', 'Total', 'Pagado', 'Saldo', 'Pago'];
+    let cabecera = null;                       // nombres de columnas de la tabla actual
+    for (let R = rng.s.r; R <= rng.e.r; R++) {
+      const fila = aoa[R] || [];
+      if (!fila.length) { cabecera = null; continue; }
+      const primera = fila[0] == null ? '' : String(fila[0]);
+      const esTitulo = primera === 'Quincena' || (fila.length === 1 && primera !== '');
+      const esCab = primera === 'Nombre';
+      if (esCab) cabecera = fila.map((x) => String(x == null ? '' : x));
+      for (let C = rng.s.c; C <= rng.e.c; C++) {
+        const cell = ws[window.XLSX.utils.encode_cell({ r: R, c: C })];
+        if (!cell) continue;
+        const st = { border: borde, alignment: { vertical: 'center' } };
+        if (esTitulo) st.font = { bold: true, sz: 12, color: { rgb: '12355B' } };
+        else if (esCab) {
+          st.font = { bold: true, color: { rgb: 'FFFFFF' } };
+          st.fill = { fgColor: { rgb: '12355B' } };
+          st.alignment = { horizontal: C === 0 ? 'left' : 'center', vertical: 'center', wrapText: true };
+        } else if (cell.t === 'n') {
+          const esPeso = cabecera && PESOS.includes(cabecera[C]);
+          cell.z = esPeso ? '"$"#,##0' : '#,##0';
+          st.alignment = { horizontal: 'right', vertical: 'center' };
+        }
+        cell.s = st;
+      }
+    }
+    const cols = [];
+    for (let C = rng.s.c; C <= rng.e.c; C++) {
+      let max = 10;
+      for (let R = rng.s.r; R <= rng.e.r; R++) { const v = aoa[R] && aoa[R][C]; if (v != null) max = Math.max(max, String(v).length); }
+      cols.push({ wch: Math.min(max + 3, 40) });
+    }
+    ws['!cols'] = cols;
+    return ws;
   }
 
   function descargarCSV(nombre, filas) {
@@ -176,7 +227,7 @@
     { id: 'buscar', txt: 'Buscar persona', ve: () => true },
     { id: 'pagos', txt: 'Pagos quincenales', ve: () => tiene('Pagos') },
     { id: 'pagoslocal', txt: 'Pagos de mi local', ve: () => tiene('VerPagosLocal') && !tiene('Pagos') },
-    { id: 'reem-pagos', txt: 'Vacaciones (reemplazos)', ve: () => tiene('Pagos') || !!S.perfil.admin || VACDIR() || (!!S.vacAcceso && S.vacAcceso.rol === 'encargado') },
+    { id: 'reem-pagos', txt: 'Vacaciones (reemplazos)', ve: () => tiene('Pagos') || !!S.perfil.admin || VACDIR() },
     { id: 'conciliacion', txt: 'Conciliar Mercado Pago', ve: () => tiene('Conciliar') },
     { grupo: 'ADMINISTRACIÓN' },
     { id: 'dias', txt: 'Días a planificar', ve: () => tiene('DiasPlan') },
@@ -194,7 +245,6 @@
     { id: 'vac-solicitud', txt: 'Nueva solicitud', ve: () => !!S.vacAcceso && !!S.vacPublicado },
     { id: 'vac-aprobacion', txt: 'Aprobaciones', ve: () => !!S.vacAcceso && VACDIR() },
     { id: 'vac-reemplazos', txt: 'Reemplazos', ve: () => !!S.vacAcceso },
-    { id: 'vac-asistencia', txt: 'Asistencia reemplazos', ve: () => !!S.vacAcceso },
     { id: 'vac-reportes', txt: 'Reportes', ve: () => !!S.vacAcceso && !!S.vacPublicado },
     { id: 'vac-comprobantes', txt: 'Comprobantes', ve: () => !!S.vacAcceso && VACDIR() }
   ];
@@ -814,7 +864,7 @@
         filas.forEach((f) => { const p = L.buscarPersona(personas, f.nombre, f.rut) || {}; rows.push([f.nombre, f.rut || p.rut, f.sucursales, f.dias, L.horasTxt(f.horas), f.pagos, f.locomocion, f.total, f.pagado, f.saldo, f.estado, p.banco, p.tipo_cuenta, p.cuenta]); });
         rows.push([], ['Detalle por turno'], ['Nombre', 'Fecha', 'Sucursal', 'Entrada', 'Salida', 'Horas', 'Pago', 'Locomoción', 'Total']);
         filas.forEach((f) => f.turnos.forEach((t) => rows.push([f.nombre, L.fechaTxt(t.fecha), t.sucursal, t.entrada, t.salida, L.horasTxt(t.horas), t.pago, t.locomocion, t.total])));
-        descargarExcel('PartTime_Pagos_' + q.clave + '.csv', rows);
+        descargarExcelPagos('PartTime_Pagos_' + q.clave + '.csv', rows);
       }
     };
     const fp = $('#f-pago', v);
@@ -1543,7 +1593,7 @@
     buscar: (v) => vistaBuscar(v),
     'vac-resumen': (v) => window.VAC.vista(v, 'resumen'), 'vac-calendario': (v) => window.VAC.vista(v, 'local'),
     'vac-general': (v) => window.VAC.vista(v, 'general'), 'vac-solicitud': (v) => window.VAC.vista(v, 'solicitud'),
-    'vac-aprobacion': (v) => window.VAC.vista(v, 'aprobacion'), 'vac-reportes': (v) => window.VAC.vista(v, 'reportes'), 'vac-reemplazos': (v) => window.VAC.vista(v, 'reemplazos'), 'vac-asistencia': (v) => window.VAC.vista(v, 'asistencia'),
+    'vac-aprobacion': (v) => window.VAC.vista(v, 'aprobacion'), 'vac-reportes': (v) => window.VAC.vista(v, 'reportes'), 'vac-reemplazos': (v) => window.VAC.vista(v, 'reemplazos'),
     'vac-comprobantes': (v) => window.VAC.vista(v, 'comprobantes'), 'vac-publicar': (v) => window.VAC.vistaPublicar(v), respaldo: (v) => vistaRespaldo(v) };
 
   // ================================================================== respaldo de datos (solo administración)
