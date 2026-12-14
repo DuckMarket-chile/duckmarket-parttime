@@ -3,7 +3,7 @@
   'use strict';
   const L = window.L, DB = window.DB;
   // Versión de esta página. Al publicar cambios: subir este número, el de version.json y el ?v= de index.html.
-  const VERSION = '2026.12.14.1';
+  const VERSION = '2026.12.14.2';
   const S = { perfil: null, personas: [], fecha: L.hoyChile(), suc: 'TODAS', planSuc: null, planDia: null, quincena: null, pagoSel: null, conc: null, concTab: 0 };
 
   // ================================================================== utilidades
@@ -53,6 +53,7 @@
     dias: '<rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 10h18M12 13v5M9.5 15.5h5"></path>',
     pagos: '<rect x="2" y="5" width="20" height="14" rx="2"></rect><path d="M2 10h20"></path>',
     pagoslocal: '<rect x="2" y="5" width="20" height="14" rx="2"></rect><path d="M2 10h20"></path>',
+    'vac-asistencia': '<path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"></path>',
     'reem-pagos': '<rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 10h18M8 2v4M16 2v4M9 15l2 2 4-4"></path>',
     conciliacion: '<path d="M7 7h11l-3-3M17 17H6l3 3"></path>',
     personas: '<circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20a6.5 6.5 0 0113 0"></path><path d="M16 4.5a3.5 3.5 0 010 7M18 14a6 6 0 013.5 6"></path>',
@@ -227,7 +228,7 @@
     { id: 'buscar', txt: 'Buscar persona', ve: () => true },
     { id: 'pagos', txt: 'Pagos quincenales', ve: () => tiene('Pagos') },
     { id: 'pagoslocal', txt: 'Pagos de mi local', ve: () => tiene('VerPagosLocal') && !tiene('Pagos') },
-    { id: 'reem-pagos', txt: 'Vacaciones (reemplazos)', ve: () => tiene('Pagos') || !!S.perfil.admin || VACDIR() },
+    { id: 'reem-pagos', txt: 'Vacaciones (reemplazos)', ve: () => tiene('Pagos') || !!S.perfil.admin || VACDIR() || (!!S.vacAcceso && S.vacAcceso.rol === 'encargado') },
     { id: 'conciliacion', txt: 'Conciliar Mercado Pago', ve: () => tiene('Conciliar') },
     { grupo: 'ADMINISTRACIÓN' },
     { id: 'dias', txt: 'Días a planificar', ve: () => tiene('DiasPlan') },
@@ -245,6 +246,7 @@
     { id: 'vac-solicitud', txt: 'Nueva solicitud', ve: () => !!S.vacAcceso && !!S.vacPublicado },
     { id: 'vac-aprobacion', txt: 'Aprobaciones', ve: () => !!S.vacAcceso && VACDIR() },
     { id: 'vac-reemplazos', txt: 'Reemplazos', ve: () => !!S.vacAcceso },
+    { id: 'vac-asistencia', txt: 'Asistencia reemplazos', ve: () => !!S.vacAcceso },
     { id: 'vac-reportes', txt: 'Reportes', ve: () => !!S.vacAcceso && !!S.vacPublicado },
     { id: 'vac-comprobantes', txt: 'Comprobantes', ve: () => !!S.vacAcceso && VACDIR() }
   ];
@@ -1593,7 +1595,7 @@
     buscar: (v) => vistaBuscar(v),
     'vac-resumen': (v) => window.VAC.vista(v, 'resumen'), 'vac-calendario': (v) => window.VAC.vista(v, 'local'),
     'vac-general': (v) => window.VAC.vista(v, 'general'), 'vac-solicitud': (v) => window.VAC.vista(v, 'solicitud'),
-    'vac-aprobacion': (v) => window.VAC.vista(v, 'aprobacion'), 'vac-reportes': (v) => window.VAC.vista(v, 'reportes'), 'vac-reemplazos': (v) => window.VAC.vista(v, 'reemplazos'),
+    'vac-aprobacion': (v) => window.VAC.vista(v, 'aprobacion'), 'vac-reportes': (v) => window.VAC.vista(v, 'reportes'), 'vac-reemplazos': (v) => window.VAC.vista(v, 'reemplazos'), 'vac-asistencia': (v) => window.VAC.vista(v, 'asistencia'),
     'vac-comprobantes': (v) => window.VAC.vista(v, 'comprobantes'), 'vac-publicar': (v) => window.VAC.vistaPublicar(v), respaldo: (v) => vistaRespaldo(v) };
 
   // ================================================================== respaldo de datos (solo administración)
