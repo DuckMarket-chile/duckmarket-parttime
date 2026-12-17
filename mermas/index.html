@@ -195,7 +195,7 @@
     <div id="vista-correcciones" hidden>
       <section class="caja ancho2">
         <div class="caja-tit"><h2>Corregir registros</h2></div>
-        <p class="nota">Puedes corregir cualquier registro. Las sucursales solo pueden corregir registros del día.</p>
+        <p class="nota">Puedes corregir la cantidad y el tipo de cualquier registro (por ejemplo, un consumo que en realidad fue merma por vencido). Las sucursales solo pueden corregir la cantidad de los registros del día.</p>
         <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px">
           <label class="campo">Fecha<input id="c-fecha" type="date"></label>
           <label class="campo">Sucursal<select id="c-suc"></select></label>
@@ -289,6 +289,21 @@
 </div>
 
 <div id="mensaje" class="mensaje" hidden></div>
+
+<!-- Corregir el tipo de un registro (solo administrador) -->
+<dialog id="dlg-tipo">
+  <form id="form-tipo" method="dialog">
+    <h2 style="margin:0">Corregir tipo</h2>
+    <div id="tipo-registro" class="nota"></div>
+    <label class="campo">Tipo correcto
+      <select id="tipo-nuevo" required></select>
+    </label>
+    <div class="botones">
+      <button class="btn pri" type="submit" id="guardar-tipo">Guardar</button>
+      <button class="btn" type="button" id="cancelar-tipo">Cancelar</button>
+    </div>
+  </form>
+</dialog>
 
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
@@ -611,7 +626,7 @@ async function cargarCorrecciones() {
   const inicio = new Date(`${f}T00:00:00`);
   const fin = new Date(inicio.getTime() + 86400000);
   let consulta = sb.from('mer_registros')
-    .select('id, cantidad, motivo, creado_en, mer_sucursales(nombre), mer_productos(descripcion, unidad, departamento), mer_tipos(nombre, categoria)')
+    .select('id, cantidad, motivo, creado_en, tipo_id, mer_sucursales(nombre), mer_productos(descripcion, unidad, departamento), mer_tipos(nombre, categoria)')
     .gte('creado_en', inicio.toISOString())
     .lt('creado_en', fin.toISOString())
     .order('creado_en', { ascending: false });
@@ -631,7 +646,10 @@ async function cargarCorrecciones() {
       <td data-t="Tipo">${esc(r.mer_tipos?.categoria)}: ${esc(r.mer_tipos?.nombre)}</td>
       <td class="num" data-t="Cantidad">${cant}</td>
       <td class="gris" data-t="Motivo">${esc(r.motivo ?? '')}</td>
-      <td data-t=""><button class="btn" type="button" data-corregir="${r.id}" data-cant="${Number(r.cantidad)}" data-un="${esc(r.mer_productos?.unidad ?? '')}">Corregir cantidad</button></td>
+      <td data-t=""><div class="botones">
+        <button class="btn" type="button" data-corregir="${r.id}" data-cant="${Number(r.cantidad)}" data-un="${esc(r.mer_productos?.unidad ?? '')}">Corregir cantidad</button>
+        <button class="btn" type="button" data-corregir-tipo="${r.id}" data-tipo="${esc(r.tipo_id)}" data-desc="${esc(r.mer_productos?.descripcion)}" data-suc="${esc(r.mer_sucursales?.nombre)}" data-hora="${hora}" data-cant-txt="${cant}">Corregir tipo</button>
+      </div></td>
     </tr>`;
   }).join('');
   $('c-tabla').innerHTML = `<table class="tarjetas-movil">
@@ -647,6 +665,45 @@ $('ir-correcciones').addEventListener('click', e => {
   $('titulo').textContent = 'Corregir registros';
   cargarCorrecciones();
 });
+// Corregir el tipo de un registro (solo administrador; la base de datos lo valida en mer_corregir_tipo).
+let tiposCache = null;
+let registroTipo = null;
+async function obtenerTipos() {
+  if (tiposCache) return tiposCache;
+  const { data, error } = await sb.from('mer_tipos').select('id, nombre, categoria').order('categoria').order('nombre');
+  if (error) throw error;
+  tiposCache = data ?? [];
+  return tiposCache;
+}
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-corregir-tipo]');
+  if (!b) return;
+  let tipos;
+  try { tipos = await obtenerTipos(); } catch { mostrarMensaje('No se pudieron cargar los tipos.', true); return; }
+  registroTipo = { id: Number(b.dataset.corregirTipo), actual: String(b.dataset.tipo) };
+  $('tipo-registro').innerHTML = `<b>${esc(b.dataset.desc)}</b><br>${esc(b.dataset.suc)} · ${esc(b.dataset.hora)} · ${esc(b.dataset.cantTxt)}`;
+  $('tipo-nuevo').innerHTML = tipos.map(t =>
+    `<option value="${t.id}"${String(t.id) === registroTipo.actual ? ' selected' : ''}>${esc(t.categoria)}: ${esc(t.nombre)}</option>`).join('');
+  $('dlg-tipo').showModal();
+});
+
+$('form-tipo').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!registroTipo) return;
+  const nuevo = Number($('tipo-nuevo').value);
+  if (String(nuevo) === registroTipo.actual) { $('dlg-tipo').close(); return; }
+  $('guardar-tipo').disabled = true;
+  const { error } = await sb.rpc('mer_corregir_tipo', { p_id: registroTipo.id, p_tipo_id: nuevo });
+  $('guardar-tipo').disabled = false;
+  if (error) { mostrarMensaje('No se pudo corregir: ' + (error.message || 'error desconocido'), true); return; }
+  $('dlg-tipo').close();
+  registroTipo = null;
+  mostrarMensaje('Tipo corregido.');
+  await cargarCorrecciones();
+});
+$('cancelar-tipo').addEventListener('click', () => { $('dlg-tipo').close(); registroTipo = null; });
+
 $('c-fecha').addEventListener('change', cargarCorrecciones);
 $('c-suc').addEventListener('change', cargarCorrecciones);
 
