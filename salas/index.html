@@ -5,25 +5,72 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#12355B">
 <meta name="robots" content="noindex, nofollow">
-<link rel="icon" href="icon-192.png">
+<link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Salas · Duck Market</title>
 <style>
-body{margin:0;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#F4F6F9;color:#12355B;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}
-h1{font-size:1.5rem;margin:0 0 20px}
-.op{display:flex;flex-direction:column;gap:14px;width:min(420px,100%)}
-a.card{display:block;background:#fff;border-radius:14px;padding:22px 24px;text-decoration:none;color:inherit;box-shadow:0 2px 8px rgba(18,53,91,.12);border-left:6px solid #12355B}
-a.card strong{display:block;font-size:1.25rem;margin-bottom:4px}
-a.card span{font-size:.95rem;color:#55657a}
+:root {
+  --azul: #12355B; --azul2: #1D4E89; --amarillo: #F2B705; --fondo: #F4F6F9;
+  --texto: #1B2430; --gris: #5B6878; --borde: #E1E7EF;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: var(--azul); }
+body {
+  font: 15px/1.45 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--texto);
+  display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 16px;
+}
+.tarjeta {
+  background: #fff; width: min(420px, 100%); border-radius: 16px; overflow: hidden;
+  box-shadow: 0 20px 50px rgba(0,0,0,.25);
+}
+.cabecera {
+  background: var(--azul); color: #fff; padding: 22px 24px; display: flex; align-items: center; gap: 14px;
+  border-bottom: 4px solid var(--amarillo);
+}
+.cabecera img { width: 52px; height: 52px; border-radius: 12px; background: #fff; padding: 4px; }
+.cabecera h1 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: .2px; }
+.cabecera p { margin: 2px 0 0; font-size: 13px; opacity: .85; }
+.opciones { padding: 20px; display: flex; flex-direction: column; gap: 14px; background: var(--fondo); }
+a.card {
+  display: flex; align-items: center; gap: 14px; background: #fff; border-radius: 14px; padding: 18px 20px;
+  text-decoration: none; color: inherit; border: 1px solid var(--borde); border-left: 6px solid var(--azul);
+  box-shadow: 0 2px 8px rgba(18,53,91,.10); transition: transform .08s ease, box-shadow .15s ease;
+}
+a.card:hover, a.card:focus-visible { box-shadow: 0 6px 16px rgba(18,53,91,.18); transform: translateY(-1px); outline: none; }
+a.card:active { transform: translateY(0); }
+a.card .ico {
+  flex: none; width: 44px; height: 44px; border-radius: 12px; background: var(--azul); color: var(--amarillo);
+  display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px;
+}
+a.card .txt strong { display: block; font-size: 18px; color: var(--azul); }
+a.card .txt span { font-size: 14px; color: var(--gris); }
+a.card.merma { border-left-color: var(--amarillo); }
+a.card.merma .ico { background: var(--amarillo); color: var(--azul); }
+.pie { text-align: center; font-size: 12px; color: var(--gris); padding: 0 20px 16px; background: var(--fondo); }
 </style>
 </head>
 <body>
-<h1>Salas · Duck Market</h1>
-<div class="op">
-  <a class="card" href="../reposicion/index.html"><strong>Reposición</strong><span>Ingreso de Centaurus y control de reposición</span></a>
-  <a class="card" href="../mermas/index.html"><strong>Mermas</strong><span>Registro de mermas de cada sala</span></a>
-</div>
+<main class="tarjeta">
+  <header class="cabecera">
+    <img src="../logo_pato.png" alt="Duck Market">
+    <div>
+      <h1>Duck Market</h1>
+      <p>Salas · elija el programa</p>
+    </div>
+  </header>
+  <nav class="opciones">
+    <a class="card" href="../reposicion/index.html">
+      <span class="ico">R</span>
+      <span class="txt"><strong>Reposición</strong><span>Ingreso de Centaurus y control de reposición</span></span>
+    </a>
+    <a class="card merma" href="../mermas/index.html">
+      <span class="ico">M</span>
+      <span class="txt"><strong>Mermas</strong><span>Registro de mermas de cada sala</span></span>
+    </a>
+  </nav>
+  <div class="pie">Acceso con su usuario y clave de cada programa.</div>
+</main>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js');}</script>
 </body>
 </html>
