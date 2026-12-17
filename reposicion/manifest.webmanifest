@@ -2,6 +2,7 @@
   "name": "Reposición · Duck Market",
   "short_name": "Reposición",
   "description": "Reposición · Duck Market",
+  "id": "./index.html",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
