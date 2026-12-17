@@ -1,4 +1,3 @@
-<!doctype html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
@@ -66,6 +65,7 @@ a.volver { color: #fff; opacity: .9; font-weight: 600; }
     <a href="#" id="ir-tablero" hidden>Tablero</a>
     <a href="#" id="ir-reportes" hidden>Reportes</a>
     <a href="#" id="ir-correcciones" hidden>Corregir registros</a>
+    <a href="#" id="ir-sincronizar" hidden>Sincronizar productos</a>
 
     <div class="yo">
       <b id="quien"></b>
@@ -207,6 +207,18 @@ a.volver { color: #fff; opacity: .9; font-weight: 600; }
         <div class="tabla-caja" id="c-tabla"></div>
       </section>
     </div>
+    <!-- Vista sincronizar productos (solo administrador) -->
+    <div id="vista-sincronizar" hidden>
+      <section class="caja ancho2">
+        <div class="caja-tit"><h2>Sincronizar productos desde Crux</h2></div>
+        <p class="nota">Sube el archivo <b>mae_productos.csv</b> de la carpeta de exportación del día. Actualiza productos, códigos de barra y costos.</p>
+        <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-top:12px">
+          <input id="s-archivo" type="file" accept=".csv,text/csv">
+          <button class="btn pri" id="s-subir" type="button">Sincronizar</button>
+        </div>
+        <div id="s-resultado" style="margin-top:12px"></div>
+      </section>
+    </div>
     <!-- Vista ayuda (todos los perfiles) -->
     <div id="vista-ayuda" hidden>
       <div class="ayuda">
@@ -341,6 +353,7 @@ function mostrarVista(vista) {
   $('vista-gerencia').hidden = vista !== 'gerencia';
   $('vista-reportes').hidden = vista !== 'reportes';
   $('vista-correcciones').hidden = vista !== 'correcciones';
+  $('vista-sincronizar').hidden = vista !== 'sincronizar';
   $('vista-ayuda').hidden = vista !== 'ayuda';
 }
 
@@ -709,6 +722,55 @@ $('cancelar-tipo').addEventListener('click', () => { $('dlg-tipo').close(); regi
 $('c-fecha').addEventListener('change', cargarCorrecciones);
 $('c-suc').addEventListener('change', cargarCorrecciones);
 
+// ---------- Sincronización manual de productos desde Crux (solo administrador)
+// Lee un CSV con comillas y comas dentro de los campos.
+function leerCSV(texto) {
+  const filas = [];
+  let fila = [], campo = '', entreComillas = false;
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i];
+    if (entreComillas) {
+      if (c === '"' && texto[i + 1] === '"') { campo += '"'; i++; }
+      else if (c === '"') entreComillas = false;
+      else campo += c;
+    } else if (c === '"') entreComillas = true;
+    else if (c === ',') { fila.push(campo); campo = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && texto[i + 1] === '\n') i++;
+      fila.push(campo); filas.push(fila); fila = []; campo = '';
+    } else campo += c;
+  }
+  if (campo || fila.length) { fila.push(campo); filas.push(fila); }
+  const [cabecera, ...datos] = filas;
+  return datos.map(f => Object.fromEntries(cabecera.map((k, j) => [k.trim(), (f[j] ?? '').trim()])));
+}
+
+// Mismas reglas que sincronizar_mermas.py en el PC.
+function productosDesdeCSV(registros) {
+  const productos = [];
+  for (const r of registros) {
+    const plu = r.pro_codigo_plu || '';
+    const nombre = r.pro_nombre_producto || '';
+    if (!plu || !nombre || isNaN(parseInt(plu, 10))) continue;
+    const costoTxt = r.pro_precio_compra_bruto || '';
+    productos.push({
+      plu: String(parseInt(plu, 10)),
+      descripcion: nombre,
+      ean: r.pro_codigo_barra || null,
+      costo: costoTxt ? Math.round(Number(costoTxt) * 100) / 100 : null,
+      activo: r.pro_activo === '1'
+    });
+  }
+  return productos;
+}
+
+$('ir-sincronizar').addEventListener('click', e => {
+  e.preventDefault();
+  cerrarMenuMovil();
+  mostrarVista('sincronizar');
+  $('titulo').textContent = 'Sincronizar productos';
+});
+
 // ---------- Gerencia / administrador: tablero (solo lectura, valorado a costo)
 const fmtDiaChile = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit' });
 const pesos = n => '$' + Math.round(Number(n) || 0).toLocaleString('es-CL');
@@ -733,6 +795,7 @@ async function iniciarGerencia() {
   $('ir-tablero').hidden = false;
   $('ir-reportes').hidden = false;
   $('ir-correcciones').hidden = perfil.rol !== 'admin';
+  $('ir-sincronizar').hidden = perfil.rol !== 'admin';
   $('ir-registro').hidden = true;
   $('ir-hoy').hidden = true;
   if (perfil.rol === 'admin') await prepararCorrecciones();
