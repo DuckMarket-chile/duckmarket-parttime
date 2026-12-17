@@ -771,6 +771,35 @@ $('ir-sincronizar').addEventListener('click', e => {
   $('titulo').textContent = 'Sincronizar productos';
 });
 
+$('s-subir').addEventListener('click', async () => {
+  const archivo = $('s-archivo').files[0];
+  const res = $('s-resultado');
+  if (!archivo) { mostrarMensaje('Elige el archivo mae_productos.csv.', true); return; }
+
+  const boton = $('s-subir');
+  boton.disabled = true;
+  res.textContent = 'Leyendo archivo...';
+  try {
+    const texto = (await archivo.text()).replace(/^\uFEFF/, '');
+    const productos = productosDesdeCSV(leerCSV(texto));
+    if (productos.length < 1000) {
+      throw new Error(`El archivo trae solo ${productos.length} productos. No se sincroniza para no dejar datos a medias.`);
+    }
+    const totales = { productos: 0, nuevos: 0, eans: 0, costos_actualizados: 0 };
+    for (let i = 0; i < productos.length; i += 1000) {
+      res.textContent = `Sincronizando ${Math.min(i + 1000, productos.length)} de ${productos.length}...`;
+      const { data, error } = await sb.rpc('mer_sincronizar_admin', { p_productos: productos.slice(i, i + 1000) });
+      if (error) throw error;
+      for (const k in totales) totales[k] += data?.[k] ?? 0;
+    }
+    res.innerHTML = `<p>Sincronización OK: ${totales.productos} productos, ${totales.nuevos} nuevos, ${totales.eans} EAN, ${totales.costos_actualizados} costos actualizados.</p>`;
+  } catch (err) {
+    res.innerHTML = `<p class="error">No se pudo sincronizar: ${esc(err.message || 'error desconocido')}</p>`;
+  } finally {
+    boton.disabled = false;
+  }
+});
+
 // ---------- Gerencia / administrador: tablero (solo lectura, valorado a costo)
 const fmtDiaChile = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit' });
 const pesos = n => '$' + Math.round(Number(n) || 0).toLocaleString('es-CL');
