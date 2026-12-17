@@ -162,7 +162,9 @@
   // Cabecera común: título del proyecto y las dos secciones (Mermas / Reposición).
   function cabeceraProyecto(subtitulo) {
     const a = ui.accesos;
-    const acciones = a ? `<div class="acciones-cab"><button class="ghost" data-accion="salir">Salir</button></div>` : '';
+    // Dentro de la sesión siempre se puede volver a la pantalla de Salas para tomar otro programa.
+    const cambiar = (ui.sesion || a) ? `<a class="ghost" href="../salas/index.html">Cambiar programa</a>` : '';
+    const acciones = (cambiar || a) ? `<div class="acciones-cab">${cambiar}${a ? `<button class="ghost" data-accion="salir">Salir</button>` : ''}</div>` : '';
     const botones = [];
     // Dentro de Reposición ya hay menú propio: el botón Inicio solo sirve fuera de la sesión.
     if (a && !ui.sesion && ui.seccion !== 'inicio') botones.push(`<button data-accion="seccion" data-s="inicio">Inicio</button>`);
