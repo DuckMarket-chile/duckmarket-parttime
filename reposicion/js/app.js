@@ -163,7 +163,7 @@
   function cabeceraProyecto(subtitulo) {
     const a = ui.accesos;
     // Dentro de la sesión siempre se puede volver a la pantalla de Salas para tomar otro programa.
-    const cambiar = (ui.sesion || a) ? `<a class="ghost" href="../salas/index.html">Cambiar programa</a>` : '';
+    const cambiar = (ui.sesion || a) ? `<button class="ghost" data-accion="cambiar-programa">Cambiar programa</button>` : '';
     const acciones = (cambiar || a) ? `<div class="acciones-cab">${cambiar}${a ? `<button class="ghost" data-accion="salir">Salir</button>` : ''}</div>` : '';
     const botones = [];
     // Dentro de Reposición ya hay menú propio: el botón Inicio solo sirve fuera de la sesión.
@@ -803,6 +803,7 @@
         case 'vista': ui.vista = el.dataset.v; ui.key = null; ui.sku = null; render(); window.scrollTo(0, 0); break;
         case 'dia': { ui.fecha = Util.sumarDias(ui.fecha, Number(el.dataset.d)); render(); break; }
         case 'todas-fechas': ui.todasFechas = !ui.todasFechas; render(); break;
+        case 'cambiar-programa': location.href = '../salas/index.html'; break;
         case 'abrir-factura': ui.key = el.dataset.key; ui.borrador = {}; ui.buscar = ''; render(); window.scrollTo(0, 0); break;
         case 'volver-factura': ui.key = null; ui.borrador = {}; render(); break;
         case 'paso': {
