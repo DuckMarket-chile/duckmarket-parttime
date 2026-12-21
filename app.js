@@ -3,7 +3,7 @@
   'use strict';
   const L = window.L, DB = window.DB;
   // Versión de esta página. Al publicar cambios: subir este número, el de version.json y el ?v= de index.html.
-  const VERSION = '2026.12.21.4';
+  const VERSION = '2026.12.21.5';
   const S = { perfil: null, personas: [], fecha: L.hoyChile(), suc: 'TODAS', planSuc: null, planDia: null, quincena: null, pagoSel: null, conc: null, concTab: 0 };
 
   // ================================================================== utilidades
@@ -567,20 +567,6 @@
       f.addEventListener('submit', async (ev) => {
         ev.preventDefault();
         const per = nombreOficial(f.nombre.value);
-        // si la persona ya tiene un turno idéntico ese día (p. ej. un reemplazo registrado en Registro del día),
-        // se asigna y se confirma usando ese mismo turno, sin crear otro
-        const turnosDia = await DB.turnos({ desde: dia.fecha, hasta: dia.fecha }).catch(() => []);
-        // mismo criterio que choqueHorario: si ese chequeo detectaría el turno, aquí se ofrece usarlo
-        const existente = turnosDia.find((t) => mismaPersona(t, per.nombre, per.rut) && cruzaH(f.entrada.value, f.salida.value, t.entrada, t.salida));
-        if (existente) {
-          if (!(await confirmar('Usar turno existente', per.nombre + ' ya tiene el turno N°' + existente.id + ' (' + existente.entrada + '–' + existente.salida + ') este día. ¿Asignarla y confirmar asistencia usando ese turno?'))) return;
-          try {
-            const pNuevo = await DB.guardarPlan({ fecha: dia.fecha, sucursal: suc, nombre: per.nombre, rut: per.rut, funcion: f.funcion.value, entrada: f.entrada.value, salida: f.salida.value, pago: L.num(f.pago.value), locomocion: L.num(f.locomocion.value), obs: f.obs.value.trim() });
-            await DB.confirmarPlan(pNuevo.id, { entrada: f.entrada.value, salida: f.salida.value, colacion: 0, pago: L.num(f.pago.value), locomocion: L.num(f.locomocion.value), obs: f.obs.value.trim() }, existente.id);
-            mensaje(per.nombre + ' asignada y asistencia confirmada con el turno N°' + existente.id + '.'); vistaPlanificador(v);
-          } catch (e) { falla(e); }
-          return;
-        }
         const choqueP = await choqueHorario(dia.fecha, per.nombre, per.rut, f.entrada.value, f.salida.value, {});
         if (choqueP) return mensaje(choqueP, true);
         if (delDia.some((p) => p.estado !== 'CANCELADO' && L.normNombre(p.nombre) === L.normNombre(per.nombre)) && !(await confirmar('Ya está asignada', per.nombre + ' ya está asignada este día. ¿Asignarla otra vez?'))) return;
