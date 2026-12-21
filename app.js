@@ -3,7 +3,7 @@
   'use strict';
   const L = window.L, DB = window.DB;
   // Versión de esta página. Al publicar cambios: subir este número, el de version.json y el ?v= de index.html.
-  const VERSION = '2026.12.21.3';
+  const VERSION = '2026.12.21.4';
   const S = { perfil: null, personas: [], fecha: L.hoyChile(), suc: 'TODAS', planSuc: null, planDia: null, quincena: null, pagoSel: null, conc: null, concTab: 0 };
 
   // ================================================================== utilidades
@@ -570,8 +570,8 @@
         // si la persona ya tiene un turno idéntico ese día (p. ej. un reemplazo registrado en Registro del día),
         // se asigna y se confirma usando ese mismo turno, sin crear otro
         const turnosDia = await DB.turnos({ desde: dia.fecha, hasta: dia.fecha }).catch(() => []);
-        const hh = (s) => String(s || '').slice(0, 5);
-        const existente = turnosDia.find((t) => String(t.sucursal || '').trim().toUpperCase() === String(suc).trim().toUpperCase() && mismaPersona(t, per.nombre, per.rut) && hh(t.entrada) === hh(f.entrada.value) && hh(t.salida) === hh(f.salida.value));
+        // mismo criterio que choqueHorario: si ese chequeo detectaría el turno, aquí se ofrece usarlo
+        const existente = turnosDia.find((t) => mismaPersona(t, per.nombre, per.rut) && cruzaH(f.entrada.value, f.salida.value, t.entrada, t.salida));
         if (existente) {
           if (!(await confirmar('Usar turno existente', per.nombre + ' ya tiene el turno N°' + existente.id + ' (' + existente.entrada + '–' + existente.salida + ') este día. ¿Asignarla y confirmar asistencia usando ese turno?'))) return;
           try {
