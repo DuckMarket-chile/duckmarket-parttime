@@ -3,7 +3,7 @@
   'use strict';
   const L = window.L, DB = window.DB;
   // Versión de esta página. Al publicar cambios: subir este número, el de version.json y el ?v= de index.html.
-  const VERSION = '2026.12.18.1';
+  const VERSION = '2026.12.21.1';
   const S = { perfil: null, personas: [], fecha: L.hoyChile(), suc: 'TODAS', planSuc: null, planDia: null, quincena: null, pagoSel: null, conc: null, concTab: 0 };
 
   // ================================================================== utilidades
@@ -505,6 +505,8 @@
         if (p.fecha <= hoy()) acc.push('<button class="btn chico pri" data-acc="asistio" data-id="' + p.id + '">Asistió</button><button class="btn chico peligro" data-acc="noasistio" data-id="' + p.id + '">No asistió</button>');
         if (p.fecha >= hoy()) acc.push('<button class="btn chico" data-acc="editar" data-id="' + p.id + '">Editar</button><button class="btn chico peligro" data-acc="cancelar" data-id="' + p.id + '">Quitar</button>');
       }
+      // el admin puede quitar una planificación ya confirmada (p. ej. si la persona no llegó o fue reemplazada)
+      if (puede && p.estado === 'ASISTIÓ' && S.perfil.admin) acc.push('<button class="btn chico peligro" data-acc="cancelar" data-id="' + p.id + '">Quitar</button>');
       return '<tr><td class="fuerte" data-t="Persona">' + esc(p.nombre) + (p.motivo ? '<div class="nota">' + esc(p.motivo) + '</div>' : '') + '</td><td data-t="Horario">' + p.entrada + ' – ' + p.salida + '</td><td class="num" data-t="Pago">' + pesoV(p.total) + '</td><td data-t="Estado">' + est(txt, tipo) + '</td><td data-t="">' + '<div class="botones">' + acc.join('') + '</div></td></tr>';
     };
     const filas = delDia.filter((p) => p.estado !== 'CANCELADO').map(filaPlan).join('');
@@ -522,7 +524,7 @@
         (puede && dia.fecha <= hoy() && delDia.filter((p) => p.estado === 'PLANIFICADO').length > 1 ? '<button class="btn chico pri" data-acc="todos">Asistieron todos</button>' : '') + '</div>' +
         '<div class="progreso"><div style="width:' + pct + '%;background:' + (cob.asign >= cob.pedida ? '#1F7A4A' : '#D99A00') + '"></div></div>' +
         '<div class="tabla-caja"><table class="tarjetas-movil"><thead><tr><th>Persona</th><th>Horario</th><th class="num">Pago</th><th>Estado</th><th><span class="sr">Acciones</span></th></tr></thead><tbody>' + filas + filasLibres + filasCanc + '</tbody></table></div>' +
-        (puede && dia.fecha >= hoy() ? '<form id="f-plan" class="campos-auto ayuda" autocomplete="off"><label class="campo" style="grid-column:1/-1">Asignar persona<input name="nombre" required placeholder="Nombre o RUT"></label><div class="sugerencias oculto" id="sug" style="grid-column:1/-1"></div>' +
+        (puede && (dia.fecha >= hoy() || S.perfil.admin) ? '<form id="f-plan" class="campos-auto ayuda" autocomplete="off"><label class="campo" style="grid-column:1/-1">Asignar persona<input name="nombre" required placeholder="Nombre o RUT"></label><div class="sugerencias oculto" id="sug" style="grid-column:1/-1"></div>' +
           '<label class="campo">Función<select name="funcion" required><option value="">Elegir…</option>' + opciones(L.FUNCIONES, '') + '</select></label>' +
           '<label class="campo">Entrada<input name="entrada" type="time" required value="09:00"></label><label class="campo">Salida<input name="salida" type="time" required value="15:00"></label>' +
           '<label class="campo">Pago<input name="pago" inputmode="numeric" required></label><label class="campo">Locomoción<input name="locomocion" inputmode="numeric" placeholder="0"></label>' +
