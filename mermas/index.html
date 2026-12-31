@@ -167,6 +167,11 @@
           <p class="nota">Productos con merma en los 3 meses anteriores cuyo monto del mes duplica ese promedio (mínimo $50.000).</p>
           <div class="tabla-caja" id="g-alertas"></div>
         </section>
+        <section class="caja ancho2">
+          <div class="caja-tit"><h2>Datos a revisar</h2></div>
+          <p class="nota">Productos con registros de este mes que están sin costo (su merma sale en $0) o sin departamento.</p>
+          <div class="tabla-caja" id="g-calidad"></div>
+        </section>
       </div>
     </div>
 
@@ -530,12 +535,20 @@ function cerrarEscaner() {
   $('escaner').hidden = true;
 }
 
+async function avisoSinCosto(producto, destino) {
+  const { data } = await sb.rpc('mer_sin_costo', { p_producto_id: producto.id });
+  if (data === true) {
+    destino.innerHTML += `<br><span class="error">Este producto no tiene costo cargado. Puedes registrar la merma igual; el administrador lo revisará.</span>`;
+  }
+}
+
 function elegir(p) {
   productoElegido = p;
   $('producto-sel').innerHTML = `
     <b>${esc(p.descripcion)}</b><br>
     PLU ${dato(p.plu)} · EAN ${p.eans?.length ? esc(p.eans.join(', ')) : '—'} · Unidad ${esc(p.unidad)}<br>
     Departamento: ${dato(p.departamento)}`;
+  avisoSinCosto(p, $('producto-sel'));
   $('unidad').textContent = p.unidad;
   const kg = p.unidad === 'KG';
   $('cantidad').step = kg ? '0.01' : '1';
@@ -841,6 +854,7 @@ $('a-buscar').addEventListener('keydown', e => { if (e.key === 'Enter') { e.prev
 function elegirAgregar(p) {
   aProducto = p;
   $('a-elegido').innerHTML = `<b>${esc(p.descripcion)}</b> · PLU ${dato(p.plu)} · Departamento: ${dato(p.departamento)}`;
+  avisoSinCosto(p, $('a-elegido'));
   $('a-unidad').textContent = p.unidad;
   const kg = p.unidad === 'KG';
   $('a-cantidad').step = kg ? '0.01' : '1';
@@ -1103,6 +1117,34 @@ async function renderAlertas(mes, suc, tipos, regs) {
       <td class="num" data-t="Promedio 3 meses">${pesos(a.promedio)}</td></tr>`).join('')}</tbody>
   </table>`
     : '<p class="vacio">Sin alertas para este mes.</p>';
+  renderCalidad(mes, regs, prods);
+}
+
+// Productos con registros del mes que quedan sin costo o sin departamento.
+function renderCalidad(mes, regs, prods) {
+  const sinCosto = {}, sinDepto = {};
+  for (const r of regs) {
+    if (fmtDiaChile.format(new Date(r.creado_en)).slice(0, 7) !== mes) continue;
+    const p = prods[r.producto_id];
+    if (!p) continue;
+    const info = { plu: p.plu, descripcion: p.descripcion };
+    if (!(Number(r.valor_costo) > 0)) (sinCosto[r.producto_id] ??= { ...info, veces: 0 }).veces++;
+    if (!p.departamento) (sinDepto[r.producto_id] ??= { ...info, veces: 0 }).veces++;
+  }
+  const bloque = (titulo, obj) => {
+    const claves = Object.keys(obj);
+    if (!claves.length) return `<p class="nota"><b>${titulo}:</b> ninguno este mes.</p>`;
+    const filas = Object.values(obj).sort((a, b) => b.veces - a.veces).slice(0, 20);
+    return `<h3 style="margin:14px 0 6px">${titulo} (${claves.length})</h3>
+      <table class="tarjetas-movil">
+        <thead><tr><th>PLU</th><th>Producto</th><th class="num">Registros del mes</th></tr></thead>
+        <tbody>${filas.map(f => `<tr>
+          <td data-t="PLU">${dato(f.plu)}</td>
+          <td class="fuerte" data-t="Producto">${esc(f.descripcion)}</td>
+          <td class="num" data-t="Registros del mes">${f.veces}</td></tr>`).join('')}</tbody>
+      </table>`;
+  };
+  $('g-calidad').innerHTML = bloque('Sin costo', sinCosto) + bloque('Sin departamento', sinDepto);
 }
 
 // ---------- Reportes: admin y gerente ven valores a costo; cada sucursal ve solo sus registros, sin costos
