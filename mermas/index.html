@@ -62,6 +62,7 @@
     <a href="#" id="ir-reportes" hidden>Reportes</a>
     <a href="#" id="ir-correcciones" hidden>Corregir registros</a>
     <a href="#" id="ir-sincronizar" hidden>Sincronizar productos</a>
+    <a href="#" id="ir-agregar" hidden>Agregar registro</a>
 
     <div class="yo">
       <b id="quien"></b>
@@ -215,6 +216,28 @@
         <div id="s-resultado" style="margin-top:12px"></div>
       </section>
     </div>
+    <!-- Vista agregar registro (solo administrador; el mes cerrado lo bloquea la base de datos) -->
+    <div id="vista-agregar" hidden>
+      <section class="caja ancho2">
+        <div class="caja-tit"><h2>Agregar registro</h2></div>
+        <p class="nota">Puedes agregar mermas o consumos de cualquier día del mes en curso. Un mes cerrado no admite cambios.</p>
+        <form id="form-agregar" style="display:flex; flex-direction:column; gap:12px; margin-top:12px">
+          <label class="campo">Buscar producto (PLU o nombre)
+            <input id="a-buscar" autocomplete="off">
+          </label>
+          <div class="botones"><button class="btn" type="button" id="a-buscar-btn">Buscar</button></div>
+          <div id="a-resultados"></div>
+          <div id="a-elegido" class="nota"></div>
+          <label class="campo">Sucursal<select id="a-suc" required></select></label>
+          <label class="campo">Fecha<input id="a-fecha" type="date" required></label>
+          <label class="campo">Tipo<select id="a-tipo" required></select></label>
+          <label class="campo">Cantidad (<span id="a-unidad"></span>)<input id="a-cantidad" type="number" inputmode="decimal" required></label>
+          <label class="campo">Motivo (opcional)<input id="a-motivo" maxlength="200" autocomplete="off"></label>
+          <div class="botones"><button class="btn pri" type="submit">Agregar registro</button></div>
+          <div id="a-error" class="error" hidden></div>
+        </form>
+      </section>
+    </div>
     <!-- Vista ayuda (todos los perfiles) -->
     <div id="vista-ayuda" hidden>
       <div class="ayuda">
@@ -350,6 +373,7 @@ function mostrarVista(vista) {
   $('vista-reportes').hidden = vista !== 'reportes';
   $('vista-correcciones').hidden = vista !== 'correcciones';
   $('vista-sincronizar').hidden = vista !== 'sincronizar';
+  $('vista-agregar').hidden = vista !== 'agregar';
   $('vista-ayuda').hidden = vista !== 'ayuda';
 }
 
@@ -766,6 +790,98 @@ $('ir-sincronizar').addEventListener('click', e => {
   $('titulo').textContent = 'Sincronizar productos';
 });
 
+// ---------- Agregar registro (solo administrador)
+let aProducto = null;
+
+async function prepararAgregar() {
+  const [{ data: sucs }, { data: tipos }] = await Promise.all([
+    sb.from('mer_sucursales').select('id, nombre').order('id'),
+    sb.from('mer_tipos').select('id, nombre, categoria').order('categoria').order('nombre')
+  ]);
+  $('a-suc').innerHTML = (sucs ?? []).map(s => `<option value="${s.id}">${esc(s.nombre)}</option>`).join('');
+  $('a-tipo').innerHTML = (tipos ?? []).map(t => `<option value="${t.id}">${esc(t.categoria)}: ${esc(t.nombre)}</option>`).join('');
+  // Solo se puede elegir una fecha del mes en curso, hasta hoy (hora de Chile).
+  const hoyTxt = fmtDiaChile.format(new Date());
+  $('a-fecha').min = hoyTxt.slice(0, 8) + '01';
+  $('a-fecha').max = hoyTxt;
+  $('a-fecha').value = hoyTxt;
+}
+
+$('ir-agregar').addEventListener('click', async e => {
+  e.preventDefault();
+  cerrarMenuMovil();
+  mostrarVista('agregar');
+  $('titulo').textContent = 'Agregar registro';
+  await prepararAgregar();
+});
+
+async function buscarAgregar() {
+  const q = $('a-buscar').value.trim().replace(/[,()*]/g, ' ');
+  if (!q) return;
+  const { data, error } = await sb.from('mer_productos')
+    .select('id, plu, descripcion, unidad, departamento')
+    .eq('activo', true)
+    .or(`plu.eq.${q},descripcion.ilike.*${q}*`)
+    .order('descripcion')
+    .limit(20);
+  if (error) { mostrarMensaje('No se pudo buscar.', true); return; }
+  $('a-resultados').innerHTML = '';
+  if (!data?.length) { $('a-resultados').innerHTML = '<p class="vacio">No encontramos ese producto.</p>'; return; }
+  for (const p of data) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.innerHTML = `${esc(p.descripcion)}<small>PLU ${dato(p.plu)} · ${esc(p.unidad)} · Departamento: ${dato(p.departamento)}</small>`;
+    b.addEventListener('click', () => elegirAgregar(p));
+    $('a-resultados').appendChild(b);
+  }
+}
+$('a-buscar-btn').addEventListener('click', buscarAgregar);
+$('a-buscar').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); buscarAgregar(); } });
+
+function elegirAgregar(p) {
+  aProducto = p;
+  $('a-elegido').innerHTML = `<b>${esc(p.descripcion)}</b> · PLU ${dato(p.plu)} · Departamento: ${dato(p.departamento)}`;
+  $('a-unidad').textContent = p.unidad;
+  const kg = p.unidad === 'KG';
+  $('a-cantidad').step = kg ? '0.01' : '1';
+  $('a-cantidad').min = kg ? '0.01' : '1';
+  $('a-cantidad').value = '';
+  $('a-resultados').innerHTML = '';
+}
+
+function mostrarErrorAgregar(texto) {
+  $('a-error').textContent = texto;
+  $('a-error').hidden = false;
+}
+
+$('form-agregar').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('a-error').hidden = true;
+  if (!aProducto) { mostrarErrorAgregar('Elige un producto de la lista.'); return; }
+  let cantidad = Number($('a-cantidad').value);
+  if (!(cantidad > 0)) { mostrarErrorAgregar('La cantidad debe ser mayor que cero.'); return; }
+  if (aProducto.unidad === 'UN') {
+    if (!Number.isInteger(cantidad)) { mostrarErrorAgregar('Los productos por unidad se registran en números enteros.'); return; }
+  } else {
+    cantidad = Math.round(cantidad * 100) / 100;
+  }
+  const { error } = await sb.from('mer_registros').insert({
+    sucursal_id: Number($('a-suc').value),
+    producto_id: aProducto.id,
+    tipo_id: Number($('a-tipo').value),
+    cantidad,
+    motivo: $('a-motivo').value.trim() || null,
+    usuario_id: usuarioId,
+    fecha: $('a-fecha').value
+  });
+  if (error) { mostrarErrorAgregar(error.message || 'No se pudo agregar el registro.'); return; }
+  mostrarMensaje('Registro agregado.');
+  aProducto = null;
+  $('a-elegido').innerHTML = '';
+  $('a-cantidad').value = '';
+  $('a-motivo').value = '';
+});
+
 $('s-subir').addEventListener('click', async () => {
   const archivo = $('s-archivo').files[0];
   const archivoDepto = $('s-depto').files[0];
@@ -828,6 +944,7 @@ async function iniciarGerencia() {
   $('ir-reportes').hidden = false;
   $('ir-correcciones').hidden = perfil.rol !== 'admin';
   $('ir-sincronizar').hidden = perfil.rol !== 'admin';
+  $('ir-agregar').hidden = perfil.rol !== 'admin';
   $('ir-registro').hidden = true;
   $('ir-hoy').hidden = true;
   if (perfil.rol === 'admin') await prepararCorrecciones();
