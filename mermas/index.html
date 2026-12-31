@@ -173,6 +173,11 @@
           <p class="nota">Productos con registros de este mes que están sin costo (su merma sale en $0) o sin departamento.</p>
           <div class="tabla-caja" id="g-calidad"></div>
         </section>
+        <section class="caja ancho2">
+          <div class="caja-tit"><h2>Tendencia mensual</h2></div>
+          <p class="nota">Mermas y consumos valorados a costo, últimos 6 meses hasta el mes seleccionado.</p>
+          <div id="g-tendencia"></div>
+        </section>
       </div>
     </div>
 
@@ -593,6 +598,11 @@ async function registrar(e) {
     cantidad = Math.round(cantidad * 100) / 100;
   }
 
+  const hoyTxt = fmtDiaChile.format(new Date());
+  const { data: previos } = await sb.from('mer_registros').select('id')
+    .eq('sucursal_id', perfil.sucursal_id).eq('producto_id', productoElegido.id).eq('fecha', hoyTxt);
+  if (previos?.length && !confirm(`Ya registraste este producto hoy (${previos.length} registro${previos.length > 1 ? 's' : ''}). ¿Quieres registrarlo otra vez?`)) return;
+
   const { error } = await sb.from('mer_registros').insert({
     sucursal_id: perfil.sucursal_id,
     producto_id: productoElegido.id,
@@ -893,6 +903,10 @@ $('form-agregar').addEventListener('submit', async e => {
   } else {
     cantidad = Math.round(cantidad * 100) / 100;
   }
+  const { data: previos } = await sb.from('mer_registros').select('id')
+    .eq('sucursal_id', Number($('a-suc').value)).eq('producto_id', aProducto.id).eq('fecha', $('a-fecha').value);
+  if (previos?.length && !confirm(`Esa sucursal ya tiene ${previos.length} registro${previos.length > 1 ? 's' : ''} de este producto en esa fecha. ¿Agregarlo igual?`)) return;
+
   const { error } = await sb.from('mer_registros').insert({
     sucursal_id: Number($('a-suc').value),
     producto_id: aProducto.id,
@@ -1150,6 +1164,7 @@ async function cargarTablero() {
     <tbody>${filasTipo}</tbody>
   </table>`;
   await renderAlertas(mes, suc, tipos, regs);
+  renderTendencia(mes, suc, regs);
 }
 
 async function renderAlertas(mes, suc, tipos, regs) {
@@ -1188,6 +1203,39 @@ async function renderAlertas(mes, suc, tipos, regs) {
   </table>`
     : '<p class="vacio">Sin alertas para este mes.</p>';
   renderCalidad(mes, regs, prods);
+}
+
+// Tendencia: total del mes y por sucursal, últimos 6 meses (valor a costo).
+function renderTendencia(mes, suc, regs) {
+  const [y, m] = mes.split('-').map(Number);
+  const meses = [];
+  for (let k = 5; k >= 0; k--) {
+    const d = new Date(Date.UTC(y, m - 1 - k, 1));
+    meses.push(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`);
+  }
+  const corto = ym => nombreMes(ym).split(' ')[0].slice(0, 3);
+  const total = Object.fromEntries(meses.map(x => [x, 0]));
+  const porSuc = Object.fromEntries(suc.map(s => [s.id, Object.fromEntries(meses.map(x => [x, 0]))]));
+  for (const r of regs) {
+    const ym = fmtDiaChile.format(new Date(r.creado_en)).slice(0, 7);
+    if (!(ym in total)) continue;
+    const v = Number(r.valor_costo) || 0;
+    total[ym] += v;
+    if (porSuc[r.sucursal_id]) porSuc[r.sucursal_id][ym] += v;
+  }
+  const max = Math.max(...Object.values(total), 1);
+  const barras = meses.map(x => `<div style="flex:1; text-align:center">
+      <div style="height:${Math.round(total[x] / max * 120)}px; background:#12355B; border-radius:6px 6px 0 0; width:60%; margin:0 auto"></div>
+      <small>${esc(corto(x))}</small><br><small>${pesos(total[x])}</small></div>`).join('');
+  const filasSuc = suc.map(s => `<tr>
+      <td class="fuerte" data-t="Sucursal">${esc(s.nombre)}</td>
+      ${meses.map(x => `<td class="num" data-t="${esc(corto(x))}">${pesos(porSuc[s.id][x])}</td>`).join('')}</tr>`).join('');
+  $('g-tendencia').innerHTML = `
+    <div style="display:flex; align-items:flex-end; gap:8px; height:170px; padding-top:8px">${barras}</div>
+    <div class="tabla-caja" style="margin-top:12px"><table class="tarjetas-movil">
+      <thead><tr><th>Sucursal</th>${meses.map(x => `<th class="num">${esc(corto(x))}</th>`).join('')}</tr></thead>
+      <tbody>${filasSuc}</tbody>
+    </table></div>`;
 }
 
 // Productos con registros del mes que quedan sin costo o sin departamento.
