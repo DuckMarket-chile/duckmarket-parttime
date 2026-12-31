@@ -3,7 +3,7 @@
   'use strict';
   const L = window.L, DB = window.DB;
   // Versión de esta página. Al publicar cambios: subir este número, el de version.json y el ?v= de index.html.
-  const VERSION = '2026.12.31.1';
+  const VERSION = '2026.12.31.2';
   const S = { perfil: null, personas: [], fecha: L.hoyChile(), suc: 'TODAS', planSuc: null, planDia: null, quincena: null, pagoSel: null, conc: null, concTab: 0 };
 
   // ================================================================== utilidades
@@ -117,6 +117,14 @@
   }
 
   // Pagos quincenales en Excel: bordes, encabezados azules, montos en pesos ($) y títulos resaltados.
+  // libro de Excel con varias hojas (cifras como número)
+  function descargarLibroVarias(nombre, hojas) {
+    if (!window.XLSX) return descargarCSV(nombre.replace(/\.xlsx$/, '.csv'), hojas[0].filas);
+    const libro = window.XLSX.utils.book_new();
+    hojas.forEach((h) => window.XLSX.utils.book_append_sheet(libro, window.XLSX.utils.aoa_to_sheet(h.filas), h.nombre));
+    window.XLSX.writeFile(libro, nombre.replace(/\.csv$/, '.xlsx'));
+  }
+
   function descargarExcelPagos(nombre, filas) {
     if (!window.XLSX) return descargarCSV(nombre.replace(/\.xlsx$/, '.csv'), filas);
     const numero = (c) => (typeof c === 'string' && /^-?\d+(\.\d+)?$/.test(c.trim()) ? Number(c) : c);
@@ -1180,7 +1188,7 @@
     const armarPersonas = (lista) => { const m = new Map(); lista.forEach((t) => { const k = t.nombre; const x = m.get(k) || { nombre: k, turnos: 0, horas: 0, total: 0, sucs: new Set() }; x.turnos++; x.horas += Number(t.horas); x.total += Number(t.total); x.sucs.add(t.sucursal); m.set(k, x); }); return [...m.values()].filter((x) => x.total > 0).sort((a, b) => b.total - a.total); };  // solo quienes tienen pagos asignados
     const pers = armarPersonas(turnos.filter((t) => t.funcion !== 'PANADERIA'));
     const persPan = armarPersonas(turnos.filter((t) => t.funcion === 'PANADERIA'));
-    v.innerHTML = cabecera('Reportes', 'Resumen del mes y cumplimiento de la planificación.', '<label class="campo">Sucursal<select id="r-suc">' + opciones([['TODAS', 'Todas'], ['ANDES', 'ANDES'], ['ENCINAS', 'ENCINAS'], ['SAN MARTIN', 'SAN MARTIN']], S.repSuc || 'TODAS') + '</select></label>' + '<label class="campo">Mes<select id="r-mes">' + opciones(meses, mes) + '</select></label>' + (tiene('Exportar') ? '<button class="btn" data-acc="exportar">Descargar (Excel)</button>' : '')) +
+    v.innerHTML = cabecera('Reportes', 'Resumen del mes y cumplimiento de la planificación.', '<label class="campo">Sucursal<select id="r-suc">' + opciones([['TODAS', 'Todas'], ['ANDES', 'ANDES'], ['ENCINAS', 'ENCINAS'], ['SAN MARTIN', 'SAN MARTIN']], S.repSuc || 'TODAS') + '</select></label>' + '<label class="campo">Mes<select id="r-mes">' + opciones(meses, mes) + '</select></label>' + (tiene('Exportar') ? '<button class="btn" data-acc="exportar">Descargar (Excel)</button><button class="btn" id="r-ficha">Ficha por persona (Excel)</button>' : '')) +
       compHtml + funcHtml + accHtml + (puedePres ? presHtml : '') + '<section class="tarjetas">' + porSuc.map((x) => tarjeta(x.s, pesoV(x.tot), x.n + ' turnos · ' + L.horasTxt(x.h) + ' h')).join('') + tarjeta('Planificado vs real', pesoV(costoReal), 'planificado ' + pesoV(costoPlan), true) + '</section>' +
       '<section class="rejilla"><div class="caja ancho2"><h2>Por persona</h2><div class="tabla-caja"><table class="tarjetas-movil"><thead><tr><th>Persona</th><th>Sucursales</th><th class="num">Turnos</th><th class="num">Horas</th><th class="num">Total</th><th class="num">Mes anterior</th><th class="num">Variación</th></tr></thead><tbody>' +
       pers.map((x) => { const ant = prevPers[L.normNombre(x.nombre)] || 0; return '<tr><td class="fuerte" data-t="Persona">' + esc(x.nombre) + '</td><td class="gris" data-t="Sucursales">' + esc([...x.sucs].join(', ')) + '</td><td class="num" data-t="Turnos">' + x.turnos + '</td><td class="num" data-t="Horas">' + L.horasTxt(x.horas) + '</td><td class="num fuerte" data-t="Total">' + pesoV(x.total) + '</td><td class="num" data-t="Mes anterior">' + pesoV(ant) + '</td><td class="num" data-t="Variación">' + (ant ? pctFlecha((x.total - ant) / ant * 100) : '—') + '</td></tr>'; }).join('') +
@@ -1197,6 +1205,34 @@
         vistaReportes(vv, m);
       } catch (e) { falla(e); }
     }
+    // ficha por persona: resumen, turnos del mes y TODOS los pagos (cualquier quincena, anulados incluidos)
+    const btnFicha = $('#r-ficha', v);
+    if (btnFicha) btnFicha.onclick = async () => {
+      try {
+        const [todosT, todosA, pers] = await Promise.all([DB.turnos({ desde, hasta }), DB.abonos(), DB.personas().catch(() => [])]);
+        const turnosMes = todosT.filter((t) => !sucF || t.sucursal === sucF);
+        const clave = (n) => L.normNombre(n);
+        const abonosDe = (n) => todosA.filter((a) => clave(a.nombre) === clave(n)).sort((x, y) => String(y.fecha_pago || '').localeCompare(String(x.fecha_pago || '')) || String(y.quincena).localeCompare(String(x.quincena)) || Number(y.id) - Number(x.id));
+        const nombres = new Map();
+        turnosMes.forEach((t) => { if (!nombres.has(clave(t.nombre))) nombres.set(clave(t.nombre), t.nombre); });
+        todosA.filter((a) => String(a.quincena || '').slice(0, 7) === mes).forEach((a) => { if (!nombres.has(clave(a.nombre))) nombres.set(clave(a.nombre), a.nombre); });
+        const resumen = [['Persona', 'RUT', 'Banco', 'Tipo de cuenta', 'N° de cuenta', 'Turnos del mes', 'Horas del mes', 'Total turnos del mes', 'Total pagos vigentes (todas las quincenas)']];
+        const hojaT = [['Persona', 'Fecha', 'Sucursal', 'Entrada', 'Salida', 'Horas', 'Pago', 'Locomoción', 'Total']];
+        const hojaP = [['Persona', 'Quincena que paga', 'Fecha de pago', 'N° pago', 'Monto', 'Estado']];
+        [...nombres.values()].sort((a, b) => a.localeCompare(b, 'es')).forEach((nombre) => {
+          const p = L.buscarPersona(pers, nombre, '') || {};
+          const ts = turnosMes.filter((t) => clave(t.nombre) === clave(nombre)).sort((x, y) => String(x.fecha).localeCompare(String(y.fecha)));
+          const ps = abonosDe(nombre);
+          const totT = ts.reduce((a, t) => a + Number(t.total || 0), 0);
+          const horas = ts.reduce((a, t) => a + Number(t.horas || 0), 0);
+          const totP = ps.filter((a) => a.estado === 'VIGENTE').reduce((a, x) => a + Number(x.monto || 0), 0);
+          resumen.push([nombre, p.rut || '', p.banco || '', p.tipo_cuenta || '', p.cuenta || '', ts.length, horas, totT, totP]);
+          ts.forEach((t) => hojaT.push([nombre, L.fechaTxt(t.fecha), t.sucursal, t.entrada, t.salida, Number(t.horas || 0), Number(t.pago || 0), Number(t.locomocion || 0), Number(t.total || 0)]));
+          ps.forEach((a) => hojaP.push([nombre, a.quincena, a.fecha_pago ? L.fechaTxt(a.fecha_pago) : 'sin fecha registrada', a.id, Number(a.monto || 0), a.estado === 'ANULADO' ? 'ANULADO' : 'VIGENTE']));
+        });
+        descargarLibroVarias('PartTime_Ficha_' + mes + '.csv', [{ nombre: 'Resumen', filas: resumen }, { nombre: 'Turnos', filas: hojaT }, { nombre: 'Pagos', filas: hojaP }]);
+      } catch (e) { falla(e); }
+    };
     $('#r-mes', v).onchange = (e) => vistaReportes(v, e.target.value);
     $('#r-suc', v).onchange = (e) => { S.repSuc = e.target.value; vistaReportes(v, mes); };
     v.onclick = (ev) => {
