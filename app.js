@@ -3,7 +3,7 @@
   'use strict';
   const L = window.L, DB = window.DB;
   // Versión de esta página. Al publicar cambios: subir este número, el de version.json y el ?v= de index.html.
-  const VERSION = '2026.12.31.2';
+  const VERSION = '2026.12.31.3';
   const S = { perfil: null, personas: [], fecha: L.hoyChile(), suc: 'TODAS', planSuc: null, planDia: null, quincena: null, pagoSel: null, conc: null, concTab: 0 };
 
   // ================================================================== utilidades
@@ -1209,14 +1209,14 @@
     const btnFicha = $('#r-ficha', v);
     if (btnFicha) btnFicha.onclick = async () => {
       try {
-        const [todosT, todosA, pers] = await Promise.all([DB.turnos({ desde, hasta }), DB.abonos(), DB.personas().catch(() => [])]);
+        const [todosT, historico, todosA, pers] = await Promise.all([DB.turnos({ desde, hasta }), DB.turnos({ desde: '2000-01-01', hasta }), DB.abonos(), DB.personas().catch(() => [])]);
         const turnosMes = todosT.filter((t) => !sucF || t.sucursal === sucF);
         const clave = (n) => L.normNombre(n);
         const abonosDe = (n) => todosA.filter((a) => clave(a.nombre) === clave(n)).sort((x, y) => String(y.fecha_pago || '').localeCompare(String(x.fecha_pago || '')) || String(y.quincena).localeCompare(String(x.quincena)) || Number(y.id) - Number(x.id));
         const nombres = new Map();
         turnosMes.forEach((t) => { if (!nombres.has(clave(t.nombre))) nombres.set(clave(t.nombre), t.nombre); });
         todosA.filter((a) => String(a.quincena || '').slice(0, 7) === mes).forEach((a) => { if (!nombres.has(clave(a.nombre))) nombres.set(clave(a.nombre), a.nombre); });
-        const resumen = [['Persona', 'RUT', 'Banco', 'Tipo de cuenta', 'N° de cuenta', 'Turnos del mes', 'Horas del mes', 'Total turnos del mes', 'Total pagos vigentes (todas las quincenas)']];
+        const resumen = [['Persona', 'RUT', 'Banco', 'Tipo de cuenta', 'N° de cuenta', 'Turnos del mes', 'Horas del mes', 'Total turnos del mes', 'Total turnos hasta fin de mes', 'Pagos vigentes hasta fin de mes', 'SALDO a fin de mes (turnos - pagos)']];
         const hojaT = [['Persona', 'Fecha', 'Sucursal', 'Entrada', 'Salida', 'Horas', 'Pago', 'Locomoción', 'Total']];
         const hojaP = [['Persona', 'Quincena que paga', 'Fecha de pago', 'N° pago', 'Monto', 'Estado']];
         [...nombres.values()].sort((a, b) => a.localeCompare(b, 'es')).forEach((nombre) => {
@@ -1226,7 +1226,9 @@
           const totT = ts.reduce((a, t) => a + Number(t.total || 0), 0);
           const horas = ts.reduce((a, t) => a + Number(t.horas || 0), 0);
           const totP = ps.filter((a) => a.estado === 'VIGENTE').reduce((a, x) => a + Number(x.monto || 0), 0);
-          resumen.push([nombre, p.rut || '', p.banco || '', p.tipo_cuenta || '', p.cuenta || '', ts.length, horas, totT, totP]);
+          const tHist = historico.filter((t) => clave(t.nombre) === clave(nombre)).reduce((a, t) => a + Number(t.total || 0), 0);
+          const pHist = ps.filter((a) => a.estado === 'VIGENTE' && String(a.quincena || '').slice(0, 7) <= mes).reduce((a, x) => a + Number(x.monto || 0), 0);
+          resumen.push([nombre, p.rut || '', p.banco || '', p.tipo_cuenta || '', p.cuenta || '', ts.length, horas, totT, tHist, pHist, tHist - pHist]);
           ts.forEach((t) => hojaT.push([nombre, L.fechaTxt(t.fecha), t.sucursal, t.entrada, t.salida, Number(t.horas || 0), Number(t.pago || 0), Number(t.locomocion || 0), Number(t.total || 0)]));
           ps.forEach((a) => hojaP.push([nombre, a.quincena, a.fecha_pago ? L.fechaTxt(a.fecha_pago) : 'sin fecha registrada', a.id, Number(a.monto || 0), a.estado === 'ANULADO' ? 'ANULADO' : 'VIGENTE']));
         });
