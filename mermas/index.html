@@ -1161,6 +1161,27 @@ async function generarReporte() {
     const compSuc = gerencia ? comparar(f => f.sucursal, 'Sucursal') : [];
     const compDep = comparar(f => f.departamento, 'Departamento');
 
+    // Alertas: lo que supera el 15% frente al mes anterior (semáforo rojo).
+    const alertas = [
+      ...compSuc.filter(r => r._cls === 'mal').map(r => ({ Ámbito: 'Sucursal', Nombre: r.Sucursal, Variación: r.Variación })),
+      ...compDep.filter(r => r._cls === 'mal').map(r => ({ Ámbito: 'Departamento', Nombre: r.Departamento, Variación: r.Variación })),
+    ];
+
+    // Top 10 de productos por valor de merma (solo tipo Merma, solo administrador y gerente).
+    const porProducto = {};
+    let totalMerma = 0;
+    if (gerencia) for (const f of filas) {
+      if (f.categoria !== 'Merma') continue;
+      totalMerma += f.valor;
+      const k = f.plu + '|' + f.producto;
+      const o = porProducto[k] ??= { producto: f.producto, departamento: f.departamento, unidad: f.unidad, cantidad: 0, valor: 0 };
+      o.cantidad += f.cantidad;
+      o.valor += f.valor;
+    }
+    const top10 = Object.values(porProducto).sort((a, b) => b.valor - a.valor).slice(0, 10);
+    const pctDe = v => totalMerma ? (v / totalMerma * 100).toFixed(1).replace('.', ',') + '%' : '—';
+    const cantTxt = o => o.unidad === 'KG' ? Number(o.cantidad).toFixed(2) + ' kg' : Number(o.cantidad) + ' un';
+
     const resumenSuc = agrupar(filas, f => f.sucursal + '|' + f.categoria, f => ({ Sucursal: f.sucursal, Categoría: f.categoria }))
       .sort((a, b) => a.Sucursal.localeCompare(b.Sucursal) || a.Categoría.localeCompare(b.Categoría));
     const resumenTipo = agrupar(filas, f => f.categoria + '|' + f.tipo, f => ({ Categoría: f.categoria, Tipo: f.tipo }))
@@ -1187,12 +1208,32 @@ async function generarReporte() {
     hojas.push({ nombre: 'Por departamento', rows: quitarValor(resumenDep, gerencia) });
     if (gerencia) hojas.push({ nombre: 'Comparativo sucursal', rows: sinCls(compSuc) });
     hojas.push({ nombre: 'Comparativo depto', rows: sinCls(compDep) });
+    hojas.push({ nombre: 'Alertas', rows: alertas });
+    if (gerencia) hojas.push({ nombre: 'Top 10 merma', rows: top10.map((o, i) => ({ '#': i + 1, Producto: o.producto, Departamento: o.departamento, Unidad: o.unidad, Cantidad: o.cantidad, 'Valor a costo': o.valor, '% de la merma': totalMerma ? Math.round(o.valor / totalMerma * 1000) / 10 : 0 })) });
     ultimoReporte = { desde, hasta, hojas };
 
     $('r-resultado').innerHTML = `
       <section class="caja ancho2">
         <div class="caja-tit"><h2>Reporte del ${esc(desde)} al ${esc(hasta)}</h2></div>
         <p class="nota">${esc(nombreFiltro)} · ${filas.length} registros${gerencia ? ` · valor total a costo <b>${pesos(total)}</b>` : ''}</p>
+        <h3 style="margin:14px 0 6px">Alertas</h3>
+        ${alertas.length
+          ? `<ul>${alertas.map(a => `<li><b>${esc(a.Nombre)}</b> (${esc(a.Ámbito)}): ${esc(a.Variación)} frente al mes anterior</li>`).join('')}</ul>`
+          : '<p class="nota">Ningún ítem supera el 15% frente al mes anterior.</p>'}
+        ${gerencia && top10.length ? `
+        <h3 style="margin:14px 0 6px">Top 10 productos por merma (valor a costo)</h3>
+        <p class="nota">Solo tipo Merma. Total del período: <b>${pesos(totalMerma)}</b>.</p>
+        <div class="tabla-caja"><table class="tarjetas-movil">
+          <thead><tr><th>#</th><th>Producto</th><th>Departamento</th><th class="num">Cantidad</th><th class="num">Valor a costo</th><th class="num">% de la merma</th></tr></thead>
+          <tbody>${top10.map((o, i) => `<tr>
+            <td data-t="#">${i + 1}</td>
+            <td class="fuerte" data-t="Producto">${esc(o.producto)}</td>
+            <td data-t="Departamento">${esc(o.departamento)}</td>
+            <td class="num" data-t="Cantidad">${cantTxt(o)}</td>
+            <td class="num" data-t="Valor a costo">${pesos(o.valor)}</td>
+            <td class="num" data-t="% de la merma">${pctDe(o.valor)}</td>
+          </tr>`).join('')}</tbody>
+        </table></div>` : ''}
         ${gerencia ? `<h3 style="margin:14px 0 6px">Por sucursal y categoría</h3><div class="tabla-caja">${tablaHTML(resumenSuc)}</div>` : ''}
         <h3 style="margin:14px 0 6px">Por categoría y tipo</h3>
         <div class="tabla-caja">${tablaHTML(quitarValor(resumenTipo, gerencia))}</div>
