@@ -206,9 +206,10 @@
     <div id="vista-sincronizar" hidden>
       <section class="caja ancho2">
         <div class="caja-tit"><h2>Sincronizar productos desde Crux</h2></div>
-        <p class="nota">Sube el archivo <b>mae_productos.csv</b> de la carpeta de exportación del día. Actualiza productos, códigos de barra y costos.</p>
+        <p class="nota">Sube los archivos <b>mae_productos.csv</b> y <b>mae_departamento.csv</b> de la carpeta de exportación del día. Actualiza productos, departamentos, códigos de barra y costos.</p>
         <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-top:12px">
-          <input id="s-archivo" type="file" accept=".csv,text/csv">
+          <label class="campo">mae_productos.csv<input id="s-archivo" type="file" accept=".csv,text/csv"></label>
+          <label class="campo">mae_departamento.csv<input id="s-depto" type="file" accept=".csv,text/csv"></label>
           <button class="btn pri" id="s-subir" type="button">Sincronizar</button>
         </div>
         <div id="s-resultado" style="margin-top:12px"></div>
@@ -739,7 +740,7 @@ function leerCSV(texto) {
 }
 
 // Mismas reglas que sincronizar_mermas.py en el PC.
-function productosDesdeCSV(registros) {
+function productosDesdeCSV(registros, deptoPorId) {
   const productos = [];
   for (const r of registros) {
     const plu = r.pro_codigo_plu || '';
@@ -751,7 +752,8 @@ function productosDesdeCSV(registros) {
       descripcion: nombre,
       ean: r.pro_codigo_barra || null,
       costo: costoTxt ? Math.round(Number(costoTxt) * 100) / 100 : null,
-      activo: r.pro_activo === '1'
+      activo: r.pro_activo === '1',
+      departamento: deptoPorId[String(parseInt(r.dep_id || '', 10))] || null
     });
   }
   return productos;
@@ -766,15 +768,23 @@ $('ir-sincronizar').addEventListener('click', e => {
 
 $('s-subir').addEventListener('click', async () => {
   const archivo = $('s-archivo').files[0];
+  const archivoDepto = $('s-depto').files[0];
   const res = $('s-resultado');
   if (!archivo) { mostrarMensaje('Elige el archivo mae_productos.csv.', true); return; }
+  if (!archivoDepto) { mostrarMensaje('Elige también el archivo mae_departamento.csv.', true); return; }
 
   const boton = $('s-subir');
   boton.disabled = true;
   res.textContent = 'Leyendo archivo...';
   try {
     const texto = (await archivo.text()).replace(/^\uFEFF/, '');
-    const productos = productosDesdeCSV(leerCSV(texto));
+    const textoDepto = (await archivoDepto.text()).replace(/^\uFEFF/, '');
+    const deptoPorId = {};
+    for (const d of leerCSV(textoDepto)) {
+      if (d.dep_id && d.dep_nombre) deptoPorId[String(parseInt(d.dep_id, 10))] = d.dep_nombre;
+    }
+    if (!Object.keys(deptoPorId).length) throw new Error('El archivo mae_departamento.csv no tiene departamentos.');
+    const productos = productosDesdeCSV(leerCSV(texto), deptoPorId);
     if (productos.length < 1000) {
       throw new Error(`El archivo trae solo ${productos.length} productos. No se sincroniza para no dejar datos a medias.`);
     }
