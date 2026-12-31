@@ -63,6 +63,7 @@
     <a href="#" id="ir-correcciones" hidden>Corregir registros</a>
     <a href="#" id="ir-sincronizar" hidden>Sincronizar productos</a>
     <a href="#" id="ir-agregar" hidden>Agregar registro</a>
+    <a href="#" id="ir-bitacora" hidden>Bitácora de cambios</a>
 
     <div class="yo">
       <b id="quien"></b>
@@ -243,6 +244,18 @@
         </form>
       </section>
     </div>
+    <!-- Vista bitácora de cambios (solo administrador) -->
+    <div id="vista-bitacora" hidden>
+      <section class="caja ancho2">
+        <div class="caja-tit"><h2>Bitácora de cambios</h2></div>
+        <p class="nota">Quién corrigió o agregó registros, qué valor tenía antes y cuál quedó. Hora de Chile.</p>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-top:12px">
+          <label class="campo">Desde<input id="b-desde" type="date"></label>
+          <label class="campo">Hasta<input id="b-hasta" type="date"></label>
+        </div>
+        <div class="tabla-caja" id="b-tabla" style="margin-top:12px"></div>
+      </section>
+    </div>
     <!-- Vista ayuda (todos los perfiles) -->
     <div id="vista-ayuda" hidden>
       <div class="ayuda">
@@ -379,6 +392,7 @@ function mostrarVista(vista) {
   $('vista-correcciones').hidden = vista !== 'correcciones';
   $('vista-sincronizar').hidden = vista !== 'sincronizar';
   $('vista-agregar').hidden = vista !== 'agregar';
+  $('vista-bitacora').hidden = vista !== 'bitacora';
   $('vista-ayuda').hidden = vista !== 'ayuda';
 }
 
@@ -896,6 +910,61 @@ $('form-agregar').addEventListener('submit', async e => {
   $('a-motivo').value = '';
 });
 
+// ---------- Bitácora de cambios (solo administrador)
+const ACCIONES_BITACORA = { corregir_cantidad: 'Corregir cantidad', corregir_tipo: 'Corregir tipo', anular: 'Anular', agregar: 'Agregar registro' };
+
+$('ir-bitacora').addEventListener('click', e => {
+  e.preventDefault();
+  cerrarMenuMovil();
+  mostrarVista('bitacora');
+  $('titulo').textContent = 'Bitácora de cambios';
+  if (!$('b-hasta').value) {
+    const hoy = fmtDiaChile.format(new Date());
+    $('b-hasta').value = hoy;
+    $('b-desde').value = hoy.slice(0, 8) + '01';
+  }
+  cargarBitacora();
+});
+$('b-desde').addEventListener('change', cargarBitacora);
+$('b-hasta').addEventListener('change', cargarBitacora);
+
+async function cargarBitacora() {
+  const desde = $('b-desde').value, hasta = $('b-hasta').value;
+  if (!desde || !hasta || desde > hasta) { $('b-tabla').innerHTML = '<p class="error">Revisa el rango de fechas.</p>'; return; }
+  // Se pide un rango con margen de un día y luego se filtra por el día de Chile.
+  const ini = new Date(new Date(desde + 'T00:00:00').getTime() - 86400000).toISOString();
+  const fin = new Date(new Date(hasta + 'T00:00:00').getTime() + 2 * 86400000).toISOString();
+  const { data, error } = await sb.from('mer_bitacora')
+    .select('id, creado_en, usuario_id, accion, tabla, detalle')
+    .gte('creado_en', ini).lt('creado_en', fin)
+    .order('creado_en', { ascending: false })
+    .limit(1000);
+  if (error) { $('b-tabla').innerHTML = '<p class="error">No se pudo cargar la bitácora.</p>'; return; }
+  const { data: perfiles } = await sb.from('mer_perfiles').select('user_id, usuario');
+  const nombre = Object.fromEntries((perfiles ?? []).map(p => [p.user_id, p.usuario]));
+  const filas = (data ?? []).filter(b => {
+    const d = fmtDiaChile.format(new Date(b.creado_en));
+    return d >= desde && d <= hasta;
+  });
+  if (!filas.length) { $('b-tabla').innerHTML = '<p class="vacio">Sin cambios en este rango.</p>'; return; }
+  const valor = v => (v === null || v === undefined || v === '') ? '—' : (isNaN(Number(v)) ? esc(v) : esc(Number(v)));
+  $('b-tabla').innerHTML = `<table class="tarjetas-movil">
+    <thead><tr><th>Fecha y hora</th><th>Usuario</th><th>Acción</th><th class="num">Registro</th><th class="num">Antes</th><th class="num">Después</th></tr></thead>
+    <tbody>${filas.map(b => {
+      const det = b.detalle ?? {};
+      const fecha = new Date(b.creado_en).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Santiago' });
+      return `<tr>
+        <td data-t="Fecha y hora">${fecha}</td>
+        <td data-t="Usuario">${esc(nombre[b.usuario_id] ?? '—')}</td>
+        <td data-t="Acción">${esc(ACCIONES_BITACORA[b.accion] ?? b.accion)}</td>
+        <td class="num" data-t="Registro">${dato(det.id)}</td>
+        <td class="num" data-t="Antes">${valor(det.antes)}</td>
+        <td class="num" data-t="Después">${valor(det.despues)}</td>
+      </tr>`;
+    }).join('')}</tbody>
+  </table>`;
+}
+
 $('s-subir').addEventListener('click', async () => {
   const archivo = $('s-archivo').files[0];
   const archivoDepto = $('s-depto').files[0];
@@ -959,6 +1028,7 @@ async function iniciarGerencia() {
   $('ir-correcciones').hidden = perfil.rol !== 'admin';
   $('ir-sincronizar').hidden = perfil.rol !== 'admin';
   $('ir-agregar').hidden = perfil.rol !== 'admin';
+  $('ir-bitacora').hidden = perfil.rol !== 'admin';
   $('ir-registro').hidden = true;
   $('ir-hoy').hidden = true;
   if (perfil.rol === 'admin') await prepararCorrecciones();
