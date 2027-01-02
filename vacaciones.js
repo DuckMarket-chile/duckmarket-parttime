@@ -224,7 +224,7 @@
     if (!esDirectivo()) return '<p class="vac-nota">Solo administración y gerencia aprueban.</p>';
     const pend = st.sol.filter((s) => s.estado === 'pendiente');
     if (!pend.length) return '<p class="vac-nota">No hay solicitudes pendientes.</p>';
-    const admin = st.acceso.rol === 'administracion', ger = st.acceso.rol === 'gerencia';
+    const admin = st.acceso.rol === 'administracion', ger = st.acceso.rol === 'gerencia' && st.acceso.puede_aprobar !== false;
     return '<ul class="vac-lista">' + pend.map((s) => {
       const botones = (admin && !s.ok_administracion ? '<button class="btn ama chico" data-acc="aprobar" data-campo="ok_administracion" data-id="' + s.id + '">Aprobar como administración</button> ' : '') +
         (ger && !s.ok_gerencia ? '<button class="btn ama chico" data-acc="aprobar" data-campo="ok_gerencia" data-id="' + s.id + '">Aprobar como gerencia</button> ' : '');
